@@ -20,12 +20,14 @@ L:\var\www\crv\
 ├── assets-master\    original images (not in git — back this up)
 │   ├── site\              logo, hero, textures
 │   ├── genre\<genre-slug>\  <genre-slug>-card.png
-│   ├── shows\<show-slug>\   <show-slug>-card.png, <show-slug>-hero.png …
+│   ├── shows\<genre-slug>\<show-slug>\   <show-slug>-card.png, <show-slug>-hero.png …
 │   └── people\<last-first>\ portraits
 └── site\             generated web root (disposable)
 ```
 
 `ASSETS_MASTER_PATH` and `OUTPUT_PATH` default to `../assets-master` and `../site`, relative to `crv.gen`.
+
+Show master folders are grouped by genre. The generator looks for a show's folder under its database genre first, then under every genre folder, so a genre change never loses the images. The public URL stays `/shows/<show-slug>/` either way.
 
 Master image names: `<slug>-card.<ext>`, `<slug>-hero.<ext>`. A second variant of the same image adds `-2`, `-3` … (`comedy-card-2.webp`).
 

@@ -5,7 +5,7 @@
 //   queue   process the database rebuild queue
 //   images  regenerate published images from assets-master
 //   config  print the resolved configuration (password hidden)
-//   new-show "Name" …  create assets-master/shows/<slug> folders
+//   new-show <genre> "Name" …  create assets-master/shows/<genre>/<slug> folders
 
 const command = process.argv[2] ?? 'help';
 
@@ -15,15 +15,15 @@ const commands = {
     const safe = { ...config, db: { ...config.db, password: config.db.password ? '********' : '' } };
     console.log(JSON.stringify(safe, null, 2));
   },
-  // npm run new-show -- "Boston Blackie" "The Shadow" …
+  // npm run new-show -- <genre> "Show Name" ["Another Show" …]
   async 'new-show'() {
-    const names = process.argv.slice(3);
-    if (!names.length) throw new Error('Usage: npm run new-show -- "Show Name" ["Another Show" …]');
+    const [genre, ...names] = process.argv.slice(3);
+    if (!genre || !names.length) throw new Error('Usage: npm run new-show -- <genre> "Show Name" ["Another Show" …]');
     const [{ config }, { slugify }, fs, path] = await Promise.all([
       import('./config.js'), import('./lib/slug.js'), import('node:fs/promises'), import('node:path'),
     ]);
     for (const name of names) {
-      const dir = path.join(config.paths.assetsMaster, 'shows', slugify(name));
+      const dir = path.join(config.paths.assetsMaster, 'shows', slugify(genre), slugify(name));
       await fs.mkdir(dir, { recursive: true });
       console.log(`${name} -> ${dir}`);
     }
