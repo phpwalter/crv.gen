@@ -38,6 +38,14 @@ export const config = Object.freeze({
   appEnv,
   isProduction: appEnv === 'production',
   siteUrl: required('SITE_URL').replace(/\/+$/, ''),
+  siteName: optional('SITE_NAME', 'Classic Radio Vault'),
+  dataSource: optional('DATA_SOURCE', 'sample'),
+  social: Object.freeze([
+    ['facebook', 'Facebook', 'SOCIAL_FACEBOOK'],
+    ['x', 'X', 'SOCIAL_X'],
+    ['instagram', 'Instagram', 'SOCIAL_INSTAGRAM'],
+    ['youtube', 'YouTube', 'SOCIAL_YOUTUBE'],
+  ].map(([key, name, setting]) => ({ key, name, url: optional(setting, '') }))),
   db: Object.freeze({
     host: optional('DB_HOST', 'localhost'),
     port: parseInt(optional('DB_PORT', '5432'), 10),

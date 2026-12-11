@@ -20,6 +20,8 @@ npm install
 copy .env.example .env      # then edit .env
 npm run config              # check the resolved settings
 npm test
+npm run build               # writes the site to OUTPUT_PATH
+npm run serve               # http://localhost:8080/
 ```
 
 ## Commands
@@ -31,6 +33,7 @@ npm test
 | `npm run build:queue` | Rebuild only the pages queued by data changes |
 | `npm run images` | Regenerate published images from `ASSETS_MASTER_PATH` |
 | `npm run new-show -- mystery "The Shadow"` | Create `crv.assets/shows/<genre>/<slug>/` for one or more shows |
+| `npm run serve` | Preview the built site at `SITE_URL` (dev only; also serves audio from `AUDIO_ROOT`) |
 | `npm run config` | Print the resolved configuration (password hidden) |
 
 ## Layout
@@ -40,8 +43,10 @@ src/
 ├── cli.js          command entry point
 ├── config.js       .env loading and validation
 ├── lib/            slugs, daily seeded selection, shared helpers
-├── data/           stored-procedure calls (one module per entity)
-├── render/         Nunjucks environment, page builders
+├── data/           data access: sample.js (DATA_SOURCE=sample) now, stored-procedure calls later
+├── build/          one module per page type (home.js, …)
+├── render/         Nunjucks environment, shared page context, static file copy
+├── serve.js        local preview server
 ├── images/         sharp pipeline: masters → WebP sizes
 └── seo/            sitemaps, robots.txt, JSON-LD
 test/               node:test unit tests
