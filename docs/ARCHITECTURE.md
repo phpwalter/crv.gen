@@ -9,6 +9,26 @@ The site is split across four repositories:
 | **crv.gen** | Static site generator: reads `crv`, renders HTML, optimizes images, writes sitemaps | Node.js 20+, Nunjucks, sharp |
 | **crv.fe**  | Front end: page templates, CSS, JS, site art, and the curator/admin app | HTML/CSS + vanilla JS; admin in Vue 3 + Vite |
 
+## Local layout (dev)
+
+```
+L:\var\www\crv\
+├── crv.api\          git: phpwalter/crv.api
+├── crv.db\           git: phpwalter/crv.db
+├── crv.fe\           git: phpwalter/crv.fe
+├── crv.gen\          git: phpwalter/crv.gen
+├── assets-master\    original images (not in git — back this up)
+│   ├── site\              logo, hero, textures
+│   ├── genre\<genre-slug>\  <genre-slug>-card.png
+│   ├── shows\<show-slug>\   <show-slug>-card.png, <show-slug>-hero.png …
+│   └── people\<last-first>\ portraits
+└── site\             generated web root (disposable)
+```
+
+`ASSETS_MASTER_PATH` and `OUTPUT_PATH` default to `../assets-master` and `../site`, relative to `crv.gen`.
+
+Master image names: `<slug>-card.<ext>`, `<slug>-hero.<ext>`. A second variant of the same image adds `-2`, `-3` … (`comedy-card-2.webp`).
+
 ## Ground rules
 
 1. **No direct table access.** The API and the generator only call stored procedures/functions in `crv`. Admin logons are the only exception.

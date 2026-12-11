@@ -30,6 +30,7 @@ npm test
 | `npm run build:home` | Rebuild `index.html` only (daily featured shows and genres); schedule this once a day |
 | `npm run build:queue` | Rebuild only the pages queued by data changes |
 | `npm run images` | Regenerate published images from `ASSETS_MASTER_PATH` |
+| `npm run new-show -- "Show Name"` | Create `assets-master/shows/<slug>/` for one or more shows |
 | `npm run config` | Print the resolved configuration (password hidden) |
 
 ## Layout

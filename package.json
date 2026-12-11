@@ -16,6 +16,7 @@
     "build:queue": "node src/cli.js queue",
     "images": "node src/cli.js images",
     "config": "node src/cli.js config",
+    "new-show": "node src/cli.js new-show",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
