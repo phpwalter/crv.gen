@@ -3,9 +3,9 @@
 //   build   full site build
 //   home    rebuild index.html (daily featured shows and genres)
 //   queue   process the database rebuild queue
-//   images  regenerate published images from assets-master
+//   images  regenerate published images from crv.assets
 //   config  print the resolved configuration (password hidden)
-//   new-show <genre> "Name" …  create assets-master/shows/<genre>/<slug> folders
+//   new-show <genre> "Name" …  create crv.assets/shows/<genre>/<slug> folders
 
 const command = process.argv[2] ?? 'help';
 

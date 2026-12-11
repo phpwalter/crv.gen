@@ -1,6 +1,6 @@
 # Classic Radio Vault — Architecture
 
-The site is split across four repositories:
+The site is split across five repositories:
 
 | Repo | Purpose | Stack |
 |------|---------|-------|
@@ -8,28 +8,29 @@ The site is split across four repositories:
 | **crv.api** | JSON API used by live listings, search, the audio player, and the admin app | PHP 8.3, Slim 4, PDO (pgsql) |
 | **crv.gen** | Static site generator: reads `crv`, renders HTML, optimizes images, writes sitemaps | Node.js 20+, Nunjucks, sharp |
 | **crv.fe**  | Front end: page templates, CSS, JS, site art, and the curator/admin app | HTML/CSS + vanilla JS; admin in Vue 3 + Vite |
+| **crv.assets** | Original artwork (PNG): genre cards, show cards, site art, portraits | — |
 
 ## Local layout (dev)
 
 ```
 L:\var\www\crv\
 ├── crv.api\          git: phpwalter/crv.api
+├── crv.assets\       git: phpwalter/crv.assets   (original artwork, PNG)
+│   ├── site\                                  logo, hero, textures
+│   ├── genre\<genre-slug>\                    <genre-slug>-card.png
+│   ├── shows\<genre-slug>\<show-slug>\        <show-slug>-card.png, <show-slug>-hero.png …
+│   └── people\<last-first>\                   portraits
 ├── crv.db\           git: phpwalter/crv.db
 ├── crv.fe\           git: phpwalter/crv.fe
 ├── crv.gen\          git: phpwalter/crv.gen
-├── assets-master\    original images (not in git — back this up)
-│   ├── site\              logo, hero, textures
-│   ├── genre\<genre-slug>\  <genre-slug>-card.png
-│   ├── shows\<genre-slug>\<show-slug>\   <show-slug>-card.png, <show-slug>-hero.png …
-│   └── people\<last-first>\ portraits
-└── site\             generated web root (disposable)
+└── site\             generated web root (disposable, not in git)
 ```
 
-`ASSETS_MASTER_PATH` and `OUTPUT_PATH` default to `../assets-master` and `../site`, relative to `crv.gen`.
+`ASSETS_MASTER_PATH` and `OUTPUT_PATH` default to `../crv.assets` and `../site`, relative to `crv.gen`.
 
 Show master folders are grouped by genre. The generator looks for a show's folder under its database genre first, then under every genre folder, so a genre change never loses the images. The public URL stays `/shows/<show-slug>/` either way.
 
-Master image names: `<slug>-card.<ext>`, `<slug>-hero.<ext>`. A second variant of the same image adds `-2`, `-3` … (`comedy-card-2.webp`).
+Originals are PNG. Names are `<slug>-card.png`, `<slug>-hero.png`; a second variant of the same image adds `-2`, `-3` ….
 
 ## Ground rules
 
@@ -41,7 +42,7 @@ Master image names: `<slug>-card.<ext>`, `<slug>-hero.<ext>`. A second variant o
 ## Data flow
 
 ```
- assets-master/ (originals)            crv (PostgreSQL)
+ crv.assets/ (originals)               crv (PostgreSQL)
         │                                   │  stored procs only
         ▼                                   ▼
    ┌─────────────────────── crv.gen ───────────────────────┐
@@ -92,16 +93,31 @@ Audio is **not** inside `site/`. The database stores each recording's path relat
 
 - A show's URL never includes its genre, so changing a show's genre doesn't break any links.
 - Episode slug: three-digit episode number + title slug (`042-the-stolen-pearls`). Untitled episodes stay unique because of the number.
-- People URLs use first-last (`/people/chester-morris/`). The master image folders keep the last-first convention (`assets-master/people/morris-chester/`).
+- People URLs use first-last (`/people/chester-morris/`). The master image folders keep the last-first convention (`crv.assets/people/morris-chester/`).
 - Lowercase, hyphen-separated, ASCII. Accented characters are transliterated.
 
 ## Images
 
-- Masters live in `assets-master/` and are never served.
+- Masters live in `crv.assets` and are never served.
 - The generator outputs WebP at fixed widths, with descriptive filenames.
 - It strips EXIF bloat but keeps the IPTC creator/credit fields and the digital-source-type field (marks AI-generated art).
 - Every `<img>` gets `alt`, `width`, `height`, `loading="lazy"` (except the image at the top of the page, which loads first) and `srcset`.
-- Text never appears baked into card images. Titles and years are HTML text placed over the art.
+- Card art carries its own title lettering (see **Title art** below).
+
+## Title art
+
+Every show card and genre card has its title lettered into the artwork, and that lettering stays an image. Search engines get the same words as text, from the database, through these routes:
+
+1. **`alt` text = the visible title, word for word.** The card is a link, so Google uses its alt text as the link's anchor text: `<a href="/shows/the-shadow/"><img alt="The Shadow" …></a>`. No extra keywords. The arrow on genre cards isn't mentioned.
+2. **Real HTML text beside the art.** Cards show the year range and genre as HTML under the image (`1930–1954 · Mystery`), not in the art.
+3. **The page heading is the title art itself:** `<h1><img src="…the-shadow-card-800.webp" alt="The Shadow" …></h1>`. An image inside an `<h1>` with alt text is a valid, accessible heading. Google reads it as heading text, and screen readers announce it as a heading. This page has no other `<h1>`.
+4. **Text everywhere else on the page:** `<title>` ("The Shadow (1930–1954) — Old-Time Radio Episodes, Cast & Logs | Classic Radio Vault"), meta description, breadcrumb (`Home › Shows › The Shadow`), the opening paragraph of the show description, and the plain-text episode/cast lists.
+5. **Structured data:** `RadioSeries.name`, `.image` and `.genre` in JSON-LD. Google reads these even when the visible title is an image.
+6. **Image search:** the descriptive filename (`the-shadow-card-800.webp`), the image sitemap entry (`<image:loc>` per show), and IPTC title/credit kept in the published file.
+
+What we don't do: hidden text, CSS image replacement (`text-indent:-9999px`), or text that differs from what the image shows. Google can treat any of those as cloaking.
+
+The database holds `title` (used for alt text, headings and JSON-LD). If the lettering on the art ever differs from the official title (an abbreviation, say), an optional `card_alt` overrides the alt text so it matches what the image shows.
 
 ## Rebuild triggers
 
