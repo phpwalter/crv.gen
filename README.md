@@ -2,9 +2,9 @@
 
 Static site generator for the **Classic Radio Vault**. It reads the `crv` PostgreSQL database (stored procedures only), renders the page templates from `crv.fe`, optimizes images from the master folder, and writes the complete web root, sitemaps included.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the four repos fit together.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the five repos fit together.
 
-Related repos: [crv.db](https://github.com/phpwalter/crv.db) · [crv.api](https://github.com/phpwalter/crv.api) · [crv.fe](https://github.com/phpwalter/crv.fe)
+Related repos: [crv.db](https://github.com/phpwalter/crv.db) · [crv.api](https://github.com/phpwalter/crv.api) · [crv.fe](https://github.com/phpwalter/crv.fe) · [crv.assets](https://github.com/phpwalter/crv.assets)
 
 ## Requirements
 
@@ -30,7 +30,7 @@ npm test
 | `npm run build:home` | Rebuild `index.html` only (daily featured shows and genres); schedule this once a day |
 | `npm run build:queue` | Rebuild only the pages queued by data changes |
 | `npm run images` | Regenerate published images from `ASSETS_MASTER_PATH` |
-| `npm run new-show -- "Show Name"` | Create `assets-master/shows/<slug>/` for one or more shows |
+| `npm run new-show -- mystery "The Shadow"` | Create `crv.assets/shows/<genre>/<slug>/` for one or more shows |
 | `npm run config` | Print the resolved configuration (password hidden) |
 
 ## Layout
