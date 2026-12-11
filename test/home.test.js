@@ -14,5 +14,6 @@ test('alt text matches the card lettering', () => {
   assert.equal(showAlt({ title: 'The Shadow', firstYear: 1930, lastYear: 1954 }), 'The Shadow, 1930–1954');
   assert.equal(showAlt({ title: 'X', firstYear: 1, lastYear: 2, cardAlt: 'Override' }), 'Override');
   assert.equal(genreAlt({ name: 'Soap Opera', cardAlt: 'Soaps' }), 'Soaps');
+  assert.equal(genreAlt({ name: 'Soaps' }), 'Soaps');
   assert.equal(genreAlt({ name: 'Horror' }), 'Horror');
 });

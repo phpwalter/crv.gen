@@ -12,7 +12,7 @@ const genres = [
   { slug: 'horror', name: 'Horror' },
   { slug: 'mystery', name: 'Mystery' },
   { slug: 'science-fiction', name: 'Science Fiction' },
-  { slug: 'soap-opera', name: 'Soap Opera', cardAlt: 'Soaps' },   // the card art reads "Soaps"
+  { slug: 'soap-opera', name: 'Soaps' },
   { slug: 'variety', name: 'Variety' },
   { slug: 'westerns', name: 'Westerns' },
 ];
@@ -21,7 +21,7 @@ const genres = [
 const shows = [
   { slug: 'boston-blackie', title: 'Boston Blackie', genre: 'detective', firstYear: 1944, lastYear: 1950 },
   { slug: 'escape', title: 'Escape', genre: 'adventure', firstYear: 1947, lastYear: 1954 },
-  { slug: 'sam-spade', title: 'The Adventures of Sam Spade, Detective', genre: 'detective', firstYear: 1942, lastYear: 1961 },
+  { slug: 'sam-spade', title: 'The Adventures of Sam Spade, Detective', genre: 'detective', firstYear: 1946, lastYear: 1951 },
   { slug: 'suspense', title: 'Suspense', genre: 'mystery', firstYear: 1942, lastYear: 1962 },
   { slug: 'the-shadow', title: 'The Shadow', genre: 'mystery', firstYear: 1930, lastYear: 1954 },
   { slug: 'the-whistler', title: 'The Whistler', genre: 'mystery', firstYear: 1942, lastYear: 1955 },

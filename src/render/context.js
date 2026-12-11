@@ -4,7 +4,6 @@ import { config } from '../config.js';
 export const NAV = [
   { key: 'home', label: 'Home', href: '/' },
   { key: 'shows', label: 'Shows', href: '/shows/' },
-  { key: 'browse', label: 'Browse', href: '/browse/' },
   { key: 'genres', label: 'Genres', href: '/genre/' },
   { key: 'about', label: 'About', href: '/about/' },
 ];
