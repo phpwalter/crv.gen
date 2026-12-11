@@ -1,0 +1,70 @@
+// Loads and validates configuration from .env.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+dotenv.config({ path: path.join(repoRoot, '.env') });
+
+const env = process.env;
+
+function required(name) {
+  const value = env[name];
+  if (value === undefined || value === '') {
+    throw new Error(`Missing required setting ${name} in .env (see .env.example)`);
+  }
+  return value;
+}
+
+function optional(name, fallback) {
+  const value = env[name];
+  return value === undefined || value === '' ? fallback : value;
+}
+
+function resolvePath(name) {
+  return path.resolve(repoRoot, required(name));
+}
+
+function intList(name, fallback) {
+  return optional(name, fallback).split(',').map((n) => parseInt(n.trim(), 10)).filter(Number.isFinite);
+}
+
+const appEnv = optional('APP_ENV', 'dev');
+if (!['dev', 'production'].includes(appEnv)) {
+  throw new Error(`APP_ENV must be "dev" or "production", got "${appEnv}"`);
+}
+
+export const config = Object.freeze({
+  appEnv,
+  isProduction: appEnv === 'production',
+  siteUrl: required('SITE_URL').replace(/\/+$/, ''),
+  db: Object.freeze({
+    host: optional('DB_HOST', 'localhost'),
+    port: parseInt(optional('DB_PORT', '5432'), 10),
+    database: optional('DB_NAME', 'crv'),
+    schema: optional('DB_SCHEMA', 'crv'),
+    user: optional('DB_USER', 'crv_gen'),
+    password: optional('DB_PASSWORD', ''),
+  }),
+  paths: Object.freeze({
+    fe: resolvePath('FE_PATH'),
+    assetsMaster: resolvePath('ASSETS_MASTER_PATH'),
+    output: resolvePath('OUTPUT_PATH'),
+    audioRoot: resolvePath('AUDIO_ROOT'),
+  }),
+  urls: Object.freeze({
+    audio: optional('AUDIO_URL_BASE', '/media/audio').replace(/\/+$/, ''),
+    api: optional('API_URL_BASE', '/api').replace(/\/+$/, ''),
+  }),
+  home: Object.freeze({
+    showCount: parseInt(optional('FEATURED_SHOW_COUNT', '6'), 10),
+    genreCount: parseInt(optional('FEATURED_GENRE_COUNT', '4'), 10),
+    timezone: optional('SITE_TIMEZONE', 'America/Chicago'),
+  }),
+  images: Object.freeze({
+    card: intList('IMAGE_WIDTHS_CARD', '400,800'),
+    hero: intList('IMAGE_WIDTHS_HERO', '800,1600'),
+    portrait: intList('IMAGE_WIDTHS_PORTRAIT', '200,400'),
+    quality: parseInt(optional('IMAGE_QUALITY', '80'), 10),
+  }),
+});

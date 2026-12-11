@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+!.env.example
+# local build output, if OUTPUT_PATH points inside the repo
+site/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

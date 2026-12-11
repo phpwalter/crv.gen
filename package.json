@@ -1,0 +1,27 @@
+{
+  "name": "crv.gen",
+  "version": "0.1.0",
+  "description": "Static site generator for the Classic Radio Vault",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "crv-gen": "src/cli.js"
+  },
+  "scripts": {
+    "build": "node src/cli.js build",
+    "build:home": "node src/cli.js home",
+    "build:queue": "node src/cli.js queue",
+    "images": "node src/cli.js images",
+    "config": "node src/cli.js config",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "nunjucks": "^3.2.4",
+    "pg": "^8.13.0",
+    "sharp": "^0.33.5"
+  }
+}
