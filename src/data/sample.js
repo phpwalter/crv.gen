@@ -12,7 +12,7 @@ const genres = [
   { slug: 'horror', name: 'Horror' },
   { slug: 'mystery', name: 'Mystery' },
   { slug: 'science-fiction', name: 'Science Fiction' },
-  { slug: 'soap-opera', name: 'Soaps' },
+  { slug: 'soaps', name: 'Soaps' },
   { slug: 'variety', name: 'Variety' },
   { slug: 'westerns', name: 'Westerns' },
 ];
