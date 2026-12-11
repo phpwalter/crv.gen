@@ -119,6 +119,10 @@ What we don't do: hidden text, CSS image replacement (`text-indent:-9999px`), or
 
 The generator builds show alt text from the database `title` and first/last air years (`The Shadow, 1930–1954`), and genre alt text from the genre `name`. If the lettering on the art ever differs from that (an abbreviation, a different year span), an optional `card_alt` overrides it so the alt text always matches what the image shows.
 
+## Phones (later)
+
+Phones get their own art and layout, to be designed later. Until then the pages are built for desktop and tablet widths. Templates use `<picture>` for art, so phone versions slot in as an extra `<source media="(max-width: …)">` with no template rewrite. Phone originals will sit next to the desktop ones with a `-mobile` suffix (`site/home-hero-mobile.png`, `<show-slug>-card-mobile.png`), and the generator uses them when they exist.
+
 ## Rebuild triggers
 
 | Trigger | Rebuilds |
