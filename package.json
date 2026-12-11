@@ -17,7 +17,8 @@
     "images": "node src/cli.js images",
     "config": "node src/cli.js config",
     "new-show": "node src/cli.js new-show",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "serve": "node src/cli.js serve"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

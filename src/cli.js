@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // crv.gen command line.
-//   build   full site build
-//   home    rebuild index.html (daily featured shows and genres)
-//   queue   process the database rebuild queue
-//   images  regenerate published images from crv.assets
-//   config  print the resolved configuration (password hidden)
+//   build                full site build (static files, images, pages, robots.txt, sitemap)
+//   home                 rebuild index.html only (daily featured shows and genres)
+//   queue                process the database rebuild queue
+//   images               regenerate published images from crv.assets
+//   serve                local preview server for the built site
+//   config               print the resolved configuration (password hidden)
 //   new-show <genre> "Name" …  create crv.assets/shows/<genre>/<slug> folders
 
 const command = process.argv[2] ?? 'help';
@@ -15,6 +16,7 @@ const commands = {
     const safe = { ...config, db: { ...config.db, password: config.db.password ? '********' : '' } };
     console.log(JSON.stringify(safe, null, 2));
   },
+
   // npm run new-show -- <genre> "Show Name" ["Another Show" …]
   async 'new-show'() {
     const [genre, ...names] = process.argv.slice(3);
@@ -28,12 +30,55 @@ const commands = {
       console.log(`${name} -> ${dir}`);
     }
   },
-  async build() { notYet('build'); },
-  async home() { notYet('home'); },
+
+  async build() {
+    const started = Date.now();
+    const { copyStatic } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildHome } = await import('./build/home.js');
+    const { writeRobots, writeSitemap } = await import('./seo/robots.js');
+    const { config } = await import('./config.js');
+
+    const assets = await copyStatic();
+    console.log('static   → assets/');
+    const images = await siteImages();
+    console.log('images   → assets/img/site/');
+    const home = await buildHome({ siteImages: images, assets });
+    console.log(`home     → index.html (featured picks for ${home.date})`);
+    await writeRobots();
+    await writeSitemap([{ path: '/', images: [config.siteUrl + images.hero.src] }]);
+    console.log('seo      → robots.txt, sitemap.xml');
+    console.log(`Done in ${((Date.now() - started) / 1000).toFixed(1)}s → ${config.paths.output}`);
+  },
+
+  async home() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildHome } = await import('./build/home.js');
+    const home = await buildHome({ siteImages: await siteImages(), assets: await assetUrls() });
+    console.log(`index.html rebuilt (featured picks for ${home.date})`);
+  },
+
+  async images() {
+    const { siteImages } = await import('./images/site.js');
+    const { showCard, genreCard } = await import('./images/cards.js');
+    const { data } = await import('./data/index.js');
+    const db = await data();
+    await siteImages();
+    let shows = 0; let genres = 0;
+    for (const s of await db.shows()) if (await showCard(s)) shows++;
+    for (const g of await db.genres()) if (await genreCard(g)) genres++;
+    console.log(`Images up to date: site art, ${shows} show cards, ${genres} genre cards`);
+  },
+
+  async serve() {
+    const { serve } = await import('./serve.js');
+    serve();
+  },
+
   async queue() { notYet('queue'); },
-  async images() { notYet('images'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|queue|images|config|new-show>');
+    console.log('Usage: crv-gen <build|home|images|serve|config|new-show|queue>');
   },
 };
 
@@ -44,6 +89,6 @@ function notYet(name) {
 
 const run = commands[command] ?? commands.help;
 run().catch((err) => {
-  console.error(err.message);
+  console.error(err.stack || err.message);
   process.exitCode = 1;
 });
