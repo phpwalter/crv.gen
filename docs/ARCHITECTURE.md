@@ -108,16 +108,16 @@ Audio is **not** inside `site/`. The database stores each recording's path relat
 
 Every show card and genre card has its title lettered into the artwork, and that lettering stays an image. Search engines get the same words as text, from the database, through these routes:
 
-1. **`alt` text = the visible title, word for word.** The card is a link, so Google uses its alt text as the link's anchor text: `<a href="/shows/the-shadow/"><img alt="The Shadow" …></a>`. No extra keywords. The arrow on genre cards isn't mentioned.
-2. **Real HTML text beside the art.** Cards show the year range and genre as HTML under the image (`1930–1954 · Mystery`), not in the art.
-3. **The page heading is the title art itself:** `<h1><img src="…the-shadow-card-800.webp" alt="The Shadow" …></h1>`. An image inside an `<h1>` with alt text is a valid, accessible heading. Google reads it as heading text, and screen readers announce it as a heading. This page has no other `<h1>`.
+1. **`alt` text = the lettering on the art, word for word.** Show cards carry the title and year range, so `alt="The Shadow, 1930–1954"`. Genre cards carry the genre name, so `alt="Mystery"` (the arrow isn't mentioned). The card is a link, so Google uses its alt text as the link's anchor text: `<a href="/shows/the-shadow/"><img alt="The Shadow, 1930–1954" …></a>`. No extra keywords.
+2. **No captions under cards.** Everything a card says is already in its alt text. The show page links to its genre through the breadcrumb and the page body, so cards don't need to.
+3. **The page heading is the title art itself:** `<h1><img src="…the-shadow-card-800.webp" alt="The Shadow, 1930–1954" …></h1>`. An image inside an `<h1>` with alt text is a valid, accessible heading. Google reads it as heading text, and screen readers announce it as a heading. This page has no other `<h1>`.
 4. **Text everywhere else on the page:** `<title>` ("The Shadow (1930–1954) — Old-Time Radio Episodes, Cast & Logs | Classic Radio Vault"), meta description, breadcrumb (`Home › Shows › The Shadow`), the opening paragraph of the show description, and the plain-text episode/cast lists.
 5. **Structured data:** `RadioSeries.name`, `.image` and `.genre` in JSON-LD. Google reads these even when the visible title is an image.
 6. **Image search:** the descriptive filename (`the-shadow-card-800.webp`), the image sitemap entry (`<image:loc>` per show), and IPTC title/credit kept in the published file.
 
 What we don't do: hidden text, CSS image replacement (`text-indent:-9999px`), or text that differs from what the image shows. Google can treat any of those as cloaking.
 
-The database holds `title` (used for alt text, headings and JSON-LD). If the lettering on the art ever differs from the official title (an abbreviation, say), an optional `card_alt` overrides the alt text so it matches what the image shows.
+The generator builds show alt text from the database `title` and first/last air years (`The Shadow, 1930–1954`), and genre alt text from the genre `name`. If the lettering on the art ever differs from that (an abbreviation, a different year span), an optional `card_alt` overrides it so the alt text always matches what the image shows.
 
 ## Rebuild triggers
 
