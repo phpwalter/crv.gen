@@ -4,7 +4,12 @@ import { config } from '../config.js';
 import { findShowFolder, findImage } from '../lib/assets.js';
 import { responsive } from './pipeline.js';
 
-const SHOW_SIZES = '(max-width: 1100px) 31vw, 270px';
+const SHOW_SIZES = '(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 31vw, 270px';
+// Wide "-mobile" card art, used up to this width (one card per row).
+export const MOBILE_MAX = 700;   // keep in step with SHOW_SIZES above and site.css
+
+const MOBILE_SIZES = 'calc(100vw - 40px)';
+const MOBILE_WIDTHS = [480, 960, 1400];
 const GENRE_SIZES = '(max-width: 1100px) 47vw, 410px';
 
 /** Card image for a show, or null if it has no card art yet. */
@@ -12,7 +17,16 @@ export async function showCard(show) {
   const folder = await findShowFolder(config.paths.assetsMaster, show.slug, show.genre);
   const master = await findImage(folder, show.slug, 'card');
   if (!master) return null;
-  return responsive(master, path.join('shows', show.slug), `${show.slug}-card`, config.images.card, SHOW_SIZES);
+  const outDir = path.join('shows', show.slug);
+  const img = await responsive(master, outDir, `${show.slug}-card`, config.images.card, SHOW_SIZES);
+  const mobileMaster = await findImage(folder, show.slug, 'card-mobile');
+  if (mobileMaster) {
+    img.mobile = {
+      ...(await responsive(mobileMaster, outDir, `${show.slug}-card-mobile`, MOBILE_WIDTHS, MOBILE_SIZES)),
+      media: `(max-width: ${MOBILE_MAX}px)`,
+    };
+  }
+  return img;
 }
 
 /** Card image for a genre, or null if it has no card art yet. */
