@@ -1,20 +1,21 @@
 // Built-in sample data so pages can be built and reviewed before the database
 // is ready (DATA_SOURCE=sample). Mirrors what the crv functions will return.
 
+// intro: draft text for each genre page (to be edited; moves to the database later).
 const genres = [
-  { slug: 'adventure', name: 'Adventure' },
-  { slug: 'anthology', name: 'Anthology' },
-  { slug: 'children', name: 'Children' },
-  { slug: 'comedy', name: 'Comedy' },
-  { slug: 'detective', name: 'Detective' },
-  { slug: 'drama', name: 'Drama' },
-  { slug: 'history', name: 'History' },
-  { slug: 'horror', name: 'Horror' },
-  { slug: 'mystery', name: 'Mystery' },
-  { slug: 'science-fiction', name: 'Science Fiction' },
-  { slug: 'soaps', name: 'Soaps' },
-  { slug: 'variety', name: 'Variety' },
-  { slug: 'westerns', name: 'Westerns' },
+  { slug: 'adventure', name: 'Adventure', intro: 'Jungle treks, sea voyages and narrow escapes. Adventure radio sent listeners to places they would never see, carried along by music, sound effects and fast-talking heroes.' },
+  { slug: 'anthology', name: 'Anthology', intro: 'A new story, a new cast and often a famous guest star every week. Anthology series adapted novels, films and original plays, and gave radio some of its most ambitious drama.' },
+  { slug: 'children', name: 'Children', intro: 'Fairy tales, serials and sing-alongs made for young listeners. These programs filled the after-school hours and Saturday mornings of generations of children.' },
+  { slug: 'comedy', name: 'Comedy', intro: 'Sitcoms, comedians and the running gags the whole country quoted the next day. Radio comedy built many of the stars who later carried their shows to television.' },
+  { slug: 'detective', name: 'Detective', intro: 'Private eyes, police procedurals and gentleman sleuths. Detective radio mixed hard-boiled narration with clues the audience could follow along at home.' },
+  { slug: 'drama', name: 'Drama', intro: 'Prestige productions of plays, films and literature, many performed live with full orchestras. Radio drama showed how much a story could do with voices and sound alone.' },
+  { slug: 'history', name: 'History', intro: 'News bulletins, wartime coverage and broadcasts that captured history as it happened. These recordings let you hear events the way listeners first heard them.' },
+  { slug: 'horror', name: 'Horror', intro: 'Creaking doors, chilling hosts and stories told in the dark. Horror radio relied on the listener\'s imagination, which made every sound more frightening.' },
+  { slug: 'mystery', name: 'Mystery', intro: 'Strange tales, sinister narrators and twists you never saw coming. Mystery radio kept audiences guessing with stories of crime, fate and the unexplained, told by voices that became legends.' },
+  { slug: 'science-fiction', name: 'Science Fiction', intro: 'Rockets, robots and worlds of tomorrow. Science fiction radio adapted the best writers of its day and imagined futures that still feel close at hand.' },
+  { slug: 'soaps', name: 'Soaps', intro: 'Daily serials of love, family and trouble, sponsored by the soap makers that gave the genre its name. Listeners followed these stories for years, and some ran for decades.' },
+  { slug: 'variety', name: 'Variety', intro: 'Music, comedy sketches and big-name guests in one show. Variety programs were radio\'s biggest stage, often broadcast live before a studio audience.' },
+  { slug: 'westerns', name: 'Westerns', intro: 'Trail rides, lawmen and the open range. Western radio grew from Saturday serials for children into serious drama for adults.' },
 ];
 
 // firstYear/lastYear = what the card art shows. cardAlt overrides when the art differs from title + years.

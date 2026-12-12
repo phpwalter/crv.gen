@@ -22,5 +22,6 @@ export async function assetUrls() {
   return {
     css: `/assets/css/site.css?v=${v}`,
     fonts: '/assets/fonts',
+    js: '/assets/js',
   };
 }

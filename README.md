@@ -29,7 +29,7 @@ npm run serve               # http://localhost:8080/
 | Command | What it does |
 |---------|--------------|
 | `npm run build` | Full site build |
-| `npm run build:home` | Rebuild `index.html` only (daily featured shows and genres); schedule this once a day |
+| `npm run build:home` | Daily rebuild: the home page's featured shows and genres, and each genre page's "More genres"; schedule this once a day |
 | `npm run build:queue` | Rebuild only the pages queued by data changes |
 | `npm run images` | Regenerate published images from `ASSETS_MASTER_PATH` |
 | `npm run new-show -- mystery "The Shadow"` | Create `crv.assets/shows/<genre>/<slug>/` for one or more shows |

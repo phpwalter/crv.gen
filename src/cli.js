@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // crv.gen command line.
 //   build                full site build (static files, images, pages, robots.txt, sitemap)
-//   home                 rebuild index.html only (daily featured shows and genres)
+//   home                 daily rebuild: index.html picks and each genre page's "More genres"
 //   queue                process the database rebuild queue
 //   images               regenerate published images from crv.assets
 //   serve                local preview server for the built site
@@ -45,8 +45,16 @@ const commands = {
     console.log('images   → assets/img/site/');
     const home = await buildHome({ siteImages: images, assets });
     console.log(`home     → index.html (featured picks for ${home.date})`);
+    const { buildGenrePages, buildGenreIndex } = await import('./build/genres.js');
+    const genreIndex = await buildGenreIndex({ siteImages: images, assets });
+    const genrePages = await buildGenrePages({ siteImages: images, assets });
+    console.log(`genres   → genre/ and ${genrePages.length} genre pages`);
     await writeRobots();
-    await writeSitemap([{ path: '/', images: [config.siteUrl + images.hero.src] }]);
+    await writeSitemap([
+      { path: '/', images: [config.siteUrl + images.hero.src] },
+      ...genreIndex,
+      ...genrePages.filter((p) => !p.noindex),
+    ]);
     console.log('seo      → robots.txt, sitemap.xml');
     console.log(`Done in ${((Date.now() - started) / 1000).toFixed(1)}s → ${config.paths.output}`);
   },
@@ -55,8 +63,12 @@ const commands = {
     const { assetUrls } = await import('./render/static.js');
     const { siteImages } = await import('./images/site.js');
     const { buildHome } = await import('./build/home.js');
-    const home = await buildHome({ siteImages: await siteImages(), assets: await assetUrls() });
-    console.log(`index.html rebuilt (featured picks for ${home.date})`);
+    const { buildGenrePages } = await import('./build/genres.js');
+    const images = await siteImages();
+    const assets = await assetUrls();
+    const home = await buildHome({ siteImages: images, assets });
+    const pages = await buildGenrePages({ siteImages: images, assets });
+    console.log(`index.html and ${pages.length} genre pages rebuilt (daily picks for ${home.date})`);
   },
 
   async images() {

@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { config } from '../config.js';
 import { findShowFolder, findImage } from '../lib/assets.js';
-import { responsive } from './pipeline.js';
+import { responsive, socialJpeg } from './pipeline.js';
 
 const SHOW_SIZES = '(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 31vw, 270px';
 // Wide "-mobile" card art, used up to this width (one card per row).
@@ -35,4 +35,17 @@ export async function genreCard(genre) {
   const master = await findImage(folder, genre.slug, 'card');
   if (!master) return null;
   return responsive(master, path.join('genre', genre.slug), `${genre.slug}-card`, config.images.card, GENRE_SIZES);
+}
+
+const BANNER_SIZES = 'min(100vw - 40px, 1680px)';
+
+/** Genre page banner (<slug>-banner.png), or null if the genre has none yet. */
+export async function genreBanner(genre) {
+  const folder = path.join(config.paths.assetsMaster, 'genre', genre.slug);
+  const master = await findImage(folder, genre.slug, 'banner');
+  if (!master) return null;
+  const outDir = path.join('genre', genre.slug);
+  const img = await responsive(master, outDir, `${genre.slug}-banner`, [1000, 1680, 2000], BANNER_SIZES);
+  img.og = await socialJpeg(master, path.join(outDir, `${genre.slug}-banner-og.jpg`));
+  return img;
 }

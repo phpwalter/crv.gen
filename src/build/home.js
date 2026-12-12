@@ -3,7 +3,7 @@
 import { config } from '../config.js';
 import { data } from '../data/index.js';
 import { dailyPick, localDate } from '../lib/daily-pick.js';
-import { showCard, genreCard } from '../images/cards.js';
+import { withShowCards, withGenreCards, showAlt, genreAlt } from './cards.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 
@@ -18,24 +18,15 @@ export function roundedPlus(n) {
   return `${(Math.floor(n / step) * step).toLocaleString('en-US')}+`;
 }
 
-export const showAlt = (s) => s.cardAlt || `${s.title}, ${s.firstYear}–${s.lastYear}`;
-export const genreAlt = (g) => g.cardAlt || g.name;
+export { showAlt, genreAlt };
 
 export async function buildHome({ siteImages, assets, now = new Date() }) {
   const db = await data();
   const date = localDate(config.home.timezone, now);
 
   // Only shows and genres that have card art can be featured.
-  const shows = [];
-  for (const s of await db.shows()) {
-    const img = await showCard(s);
-    if (img) shows.push({ ...s, img, alt: showAlt(s) });
-  }
-  const genres = [];
-  for (const g of await db.genres()) {
-    const img = await genreCard(g);
-    if (img) genres.push({ ...g, img, alt: genreAlt(g) });
-  }
+  const shows = (await withShowCards(await db.shows())).filter((s) => s.img);
+  const genres = (await withGenreCards(await db.genres())).filter((g) => g.img);
 
   const stats = await db.stats();
   const title = `${config.siteName} — Old-Time Radio Shows, Episodes & Cast Logs (1930s–1950s)`;
