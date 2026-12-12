@@ -6,6 +6,7 @@ import { genreBanner } from '../images/cards.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { withShowCards, withGenreCards, years } from './cards.js';
+import { fitDescription, fitTitle } from '../lib/seo-text.js';
 
 const MORE_GENRES = 4;
 
@@ -61,8 +62,12 @@ export async function buildGenrePages({ siteImages, assets, now = new Date() }) 
     const context = {
       ...baseContext({ section: 'genres', images: siteImages, assets, now }),
       page: {
-        title: `${genre.name} Radio Shows — Old-Time Radio${span ? ` (${span})` : ''} | ${config.siteName}`,
-        description: genre.intro || `${genre.name} radio shows from the golden age of radio.`,
+        title: fitTitle(
+          ...(span ? [`${genre.name} Radio Shows (${span}) | ${config.siteName}`] : []),
+          `${genre.name} Radio Shows | ${config.siteName}`,
+          `${genre.name} Radio Shows`,
+        ),
+        description: fitDescription(genre.intro || `${genre.name} radio shows from the golden age of radio.`),
         canonical: absolute(urlPath),
         ogImage: absolute(banner ? banner.og : siteImages.heroOg),
         noindex: shows.length === 0,                 // no thin, empty pages in search results
@@ -103,7 +108,7 @@ export async function buildGenreIndex({ siteImages, assets, now = new Date() }) 
     ...baseContext({ section: 'genres', images: siteImages, assets, now }),
     page: {
       title: `Old-Time Radio Genres | ${config.siteName}`,
-      description: intro,
+      description: fitDescription(intro),
       canonical: absolute('/genre/'),
       ogImage: absolute(siteImages.heroOg),
       bodyClass: 'page-genre-list',

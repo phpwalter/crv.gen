@@ -6,8 +6,11 @@ import { dailyPick, localDate } from '../lib/daily-pick.js';
 import { withShowCards, withGenreCards, showAlt, genreAlt } from './cards.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
+import { fitTitle } from '../lib/seo-text.js';
 
 const SUBTITLE = 'The Greatest Radio Programs of the 1930s, 1940s and 1950s';
+// Meta description (search results): shorter than the on-page intro.
+const DESCRIPTION = 'Explore classic radio shows from the golden age of radio: episode logs, airdates, casts and characters, with recordings to listen to.';
 const INTRO = 'Step back in time and explore hundreds of classic radio shows, thousands of episodes, '
   + 'and the unforgettable voices that brought stories, adventure, mystery and laughter to life.';
 
@@ -29,14 +32,17 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
   const genres = (await withGenreCards(await db.genres())).filter((g) => g.img);
 
   const stats = await db.stats();
-  const title = `${config.siteName} — Old-Time Radio Shows, Episodes & Cast Logs (1930s–1950s)`;
+  const title = fitTitle(
+    `${config.siteName} — Old-Time Radio Shows, Episodes & Casts`,
+    `${config.siteName} — Old-Time Radio Shows`,
+  );
 
   const context = {
     ...baseContext({ section: 'home', images: siteImages, assets, now }),
     page: {
       isHome: true,
       title,
-      description: INTRO,
+      description: DESCRIPTION,
       canonical: absolute('/'),
       ogImage: absolute(siteImages.heroOg),
       bodyClass: 'page-home',
@@ -71,7 +77,7 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
         '@type': 'Organization',
         name: config.siteName,
         url: absolute('/'),
-        logo: absolute(siteImages.logo.src),
+        logo: absolute(siteImages.medallion),
       },
     ],
   };
