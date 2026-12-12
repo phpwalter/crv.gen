@@ -27,6 +27,20 @@ const shows = [
   { slug: 'the-shadow', title: 'The Shadow', genre: 'mystery', firstYear: 1930, lastYear: 1954 },
   { slug: 'the-whistler', title: 'The Whistler', genre: 'mystery', firstYear: 1942, lastYear: 1955 },
   { slug: 'x-minus-one', title: 'X Minus One', genre: 'science-fiction', firstYear: 1955, lastYear: 1958 },
+  // Mystery additions. Years are what each card shows; null where the card shows none.
+  { slug: 'agatha-christie', title: 'Agatha Christie', genre: 'mystery', firstYear: null, lastYear: null },
+  { slug: 'black-book', title: 'The Black Book', genre: 'mystery', firstYear: 1952, lastYear: 1952 },
+  { slug: 'cape-cod-radio-mystery-theater', title: 'Cape Cod Radio Mystery Theater', genre: 'mystery', firstYear: 1982, lastYear: null, cardAlt: 'Cape Cod Radio Mystery Theater, Est. 1982' },
+  { slug: 'fear-on-four', title: 'Fear on Four', genre: 'mystery', firstYear: 1988, lastYear: 1999 },
+  { slug: 'five-minute-mysteries', title: 'Five Minute Mysteries', genre: 'mystery', firstYear: null, lastYear: null },
+  { slug: 'mysterious-traveler', title: 'The Mysterious Traveler', genre: 'mystery', firstYear: 1943, lastYear: 1952 },
+  { slug: 'price-of-fear', title: 'The Price of Fear', genre: 'mystery', firstYear: 1973, lastYear: 1983 },
+  { slug: 'quiet-please', title: 'Quiet, Please', genre: 'mystery', firstYear: 1947, lastYear: 1949 },
+  { slug: 'sealed-book', title: 'The Sealed Book', genre: 'mystery', firstYear: 1945, lastYear: 1945 },
+  { slug: 'strange-dr-weird', title: 'The Strange Dr. Weird', genre: 'mystery', firstYear: 1944, lastYear: 1945 },
+  { slug: 'suspicion', title: 'Suspicion', genre: 'mystery', firstYear: 1935, lastYear: 1935 },
+  { slug: 'the-clock', title: 'The Clock', genre: 'mystery', firstYear: 1946, lastYear: 1948 },
+  { slug: 'zero-hour', title: 'Zero Hour', genre: 'mystery', firstYear: 1973, lastYear: 1974 },
 ];
 
 export default {

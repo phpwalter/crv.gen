@@ -13,6 +13,8 @@ test('roundedPlus', () => {
 test('alt text matches the card lettering', () => {
   assert.equal(showAlt({ title: 'The Shadow', firstYear: 1930, lastYear: 1954 }), 'The Shadow, 1930–1954');
   assert.equal(showAlt({ title: 'X', firstYear: 1, lastYear: 2, cardAlt: 'Override' }), 'Override');
+  assert.equal(showAlt({ title: 'The Black Book', firstYear: 1952, lastYear: 1952 }), 'The Black Book, 1952');
+  assert.equal(showAlt({ title: 'Agatha Christie', firstYear: null, lastYear: null }), 'Agatha Christie');
   assert.equal(genreAlt({ name: 'Soap Opera', cardAlt: 'Soaps' }), 'Soaps');
   assert.equal(genreAlt({ name: 'Soaps' }), 'Soaps');
   assert.equal(genreAlt({ name: 'Horror' }), 'Horror');

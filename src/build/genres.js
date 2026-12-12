@@ -5,7 +5,7 @@ import { dailyPick, localDate } from '../lib/daily-pick.js';
 import { genreBanner } from '../images/cards.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
-import { withShowCards, withGenreCards } from './cards.js';
+import { withShowCards, withGenreCards, years } from './cards.js';
 
 const MORE_GENRES = 4;
 
@@ -34,10 +34,9 @@ function collectionLd({ name, description, url, items }) {
 
 // "1930–1962" across a list of shows; '' when there are none.
 function yearSpan(shows) {
-  if (!shows.length) return '';
-  const first = Math.min(...shows.map((s) => s.firstYear));
-  const last = Math.max(...shows.map((s) => s.lastYear));
-  return first === last ? String(first) : `${first}–${last}`;
+  const all = shows.flatMap((s) => [s.firstYear, s.lastYear]).filter(Boolean);
+  if (!all.length) return '';
+  return years(Math.min(...all), Math.max(...all));
 }
 
 export async function buildGenrePages({ siteImages, assets, now = new Date() }) {
