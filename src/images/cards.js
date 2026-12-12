@@ -4,9 +4,11 @@ import { config } from '../config.js';
 import { findShowFolder, findImage } from '../lib/assets.js';
 import { responsive, socialJpeg } from './pipeline.js';
 
-const SHOW_SIZES = '(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 31vw, 270px';
-// Wide "-mobile" card art, used up to this width (one card per row).
-export const MOBILE_MAX = 700;   // keep in step with SHOW_SIZES above and site.css
+const SHOW_SIZES = '(max-width: 1100px) 31vw, 270px';
+// Width up to which the regular 5:4 card swaps to its wide "-mobile" art.
+// null = never (pages have an 880px minimum until the phone layout is done).
+// Genre pages use the wide art at every size regardless.
+export const MOBILE_MAX = null;
 
 const MOBILE_SIZES = 'calc(100vw - 40px)';
 const MOBILE_WIDTHS = [480, 960, 1400];
@@ -23,7 +25,7 @@ export async function showCard(show) {
   if (mobileMaster) {
     img.mobile = {
       ...(await responsive(mobileMaster, outDir, `${show.slug}-card-mobile`, MOBILE_WIDTHS, MOBILE_SIZES)),
-      media: `(max-width: ${MOBILE_MAX}px)`,
+      media: MOBILE_MAX ? `(max-width: ${MOBILE_MAX}px)` : null,
     };
   }
   return img;
