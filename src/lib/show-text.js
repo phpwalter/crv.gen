@@ -83,3 +83,24 @@ export function fallbackDescription(show, episodeCount) {
   const eps = episodeCount ? `${episodeCount} ${episodeCount === 1 ? 'episode' : 'episodes'} logged, ` : '';
   return `${show.title}${yrs ? ` (${yrs})` : ''}: ${eps}cast, characters and broadcast history of the old-time radio show.`;
 }
+
+/**
+ * Paragraphs for a description. Blank lines in the text are kept; a long text
+ * without any is split after every few sentences so it doesn't read as one block.
+ */
+export function paragraphs(text, sentencesPer = 3, minLength = 450) {
+  const blocks = String(text || '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
+  if (blocks.length !== 1 || blocks[0].length < minLength) return blocks;
+  // Sentence ends: ". " / "? " / "! " followed by a capital, not after an initial ("E. G.") or title ("Dr.").
+  const sentences = blocks[0].split(/(?<=(?<![A-Z]|\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|vs))[.!?]["’”]?)\s+(?=[A-Z"“])/);
+  const out = [];
+  for (let i = 0; i < sentences.length; i += sentencesPer) out.push(sentences.slice(i, i + sentencesPer).join(' '));
+  return out;
+}
+
+/** "Boston Blackie" / "Jim, Ted and 14 more" : at most `max` names. */
+export function characterList(names, max = 3) {
+  const list = names || [];
+  if (list.length <= max) return list.join(', ');
+  return `${list.slice(0, max).join(', ')} and ${list.length - max} more`;
+}

@@ -7,7 +7,7 @@ import { portraitThumb } from '../images/people.js';
 import { withShowCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
-import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription } from '../lib/show-text.js';
+import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../lib/show-text.js';
 import { episodeSlug } from '../lib/slug.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
@@ -76,8 +76,8 @@ async function buildShowPage({ card, show, episodes, people, genre, siteImages, 
   const span = yearRange(show.first_aired, show.last_aired);
   const { performers, crew } = castGroups(people);
   const featured = [];
-  for (const p of performers.slice(0, FEATURED_CAST)) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p) });
-  const moreCast = performers.slice(FEATURED_CAST).map((p) => ({ ...p, line: creditLine(p) }));
+  for (const p of performers.slice(0, FEATURED_CAST)) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), as: characterList(p.characters) });
+  const moreCast = performers.slice(FEATURED_CAST).map((p) => ({ ...p, line: creditLine(p), as: characterList(p.characters, 2) }));
   const c = show.completeness || {};
   const description = show.description || '';
 
@@ -114,7 +114,7 @@ async function buildShowPage({ card, show, episodes, people, genre, siteImages, 
     show: {
       ...card,
       title: show.title,
-      paragraphs: description.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean),
+      paragraphs: paragraphs(description),
       facts,
       runs: (show.network_runs || []).map(runLine),
       alternateTitles: (show.alternate_titles || []).map((t) => (typeof t === 'string' ? t : t.title)).filter(Boolean),
@@ -124,7 +124,8 @@ async function buildShowPage({ card, show, episodes, people, genre, siteImages, 
     cast: { featured, more: moreCast, crew },
     episodes: episodes.map((e) => ({
       ...e,
-      href: LINKED.episodes ? `${urlPath}episodes/${episodeSlug(e.episode_number, e.title)}/` : null,
+      title: e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null,
+      href: LINKED.episodes ? `${urlPath}episodes/${episodeSlug(e.episode_number, e.title || '')}/` : null,
       date: formatDate(e.released, e.released_precision),
       status: recordingLabel(e.recording_status),
     })),

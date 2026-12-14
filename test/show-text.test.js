@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription } from '../src/lib/show-text.js';
+import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../src/lib/show-text.js';
 
 test('dates follow their precision', () => {
   assert.equal(formatDate('1944-06-23'), 'June 23, 1944');
@@ -52,4 +52,19 @@ test('fallback description', () => {
     fallbackDescription({ title: 'Boston Blackie', first_aired: '1944-06-23', last_aired: '1950-10-25' }, 230),
     'Boston Blackie (1944–1950): 230 episodes logged, cast, characters and broadcast history of the old-time radio show.',
   );
+});
+
+test('long descriptions are split into paragraphs; initials and titles are not sentence ends', () => {
+  const text = 'One. Two by E. G. Marshall. Three with Dr. Weird. Four. Five. Six. Seven.'.repeat(1) + ' ' + 'x'.repeat(450);
+  const out = paragraphs(text, 3, 100);
+  assert.equal(out[0], 'One. Two by E. G. Marshall. Three with Dr. Weird.');
+  assert.equal(out[1], 'Four. Five. Six.');
+  assert.equal(paragraphs('Short text. Two.').length, 1);
+  assert.deepEqual(paragraphs('First.\n\nSecond.'), ['First.', 'Second.']);
+});
+
+test('character lists are capped', () => {
+  assert.equal(characterList(['Boston Blackie']), 'Boston Blackie');
+  assert.equal(characterList(['A', 'B', 'C', 'D', 'E']), 'A, B, C and 2 more');
+  assert.equal(characterList(null), '');
 });
