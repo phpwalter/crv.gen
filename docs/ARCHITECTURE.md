@@ -34,7 +34,7 @@ Originals are PNG. Names are `<slug>-card.png`, `<slug>-hero.png`; a second vari
 
 ## Ground rules
 
-1. **No direct table access.** The API and the generator only call stored procedures/functions in `crv`. Admin logons are the only exception.
+1. **Only crv.api touches the database,** and only through stored functions (`api.*`). Everything else, the generator included, uses the API with a key, the same way outside developers do. Admin logons are the only exception.
 2. **Never hard-delete.** Every table has `is_active`, `created_at`, `created_by`, `modified_at`, `modified_by`. Deleting a record means setting `is_active = false`.
 3. **The site folder is disposable.** Everything under the generated web root can be erased and rebuilt from the database plus the master images.
 4. **SEO first.** Every public page exists as real HTML. JavaScript only enhances it (sorting, filtering, paging, playback). It never supplies content that crawlers need.
@@ -42,9 +42,13 @@ Originals are PNG. Names are `<slug>-card.png`, `<slug>-hero.png`; a second vari
 ## Data flow
 
 ```
- crv.assets/ (originals)               crv (PostgreSQL)
-        │                                   │  stored procs only
-        ▼                                   ▼
+                        crv (PostgreSQL)
+                               │  api.* functions only, as crv_api
+                               ▼
+                           crv.api  ◄──── outside developers (their own keys)
+                               │  /v1, X-API-Key
+ crv.assets/ (originals)       │  (generator key: read + build)
+        │                      ▼
    ┌─────────────────────── crv.gen ───────────────────────┐
    │  images → WebP sizes     data → Nunjucks templates     │
    │  sitemaps, robots.txt    JSON-LD (schema.org)          │
@@ -53,7 +57,7 @@ Originals are PNG. Names are `<slug>-card.png`, `<slug>-hero.png`; a second vari
                        site/  (web root)  ◄──── crv.fe templates, css, js
                                │
               browser ─────────┤
-                               └── /api/*  → crv.api → crv (stored procs)
+                               └── /api/*  → crv.api (site key)
                                    /admin  → crv.fe/admin (Vue) → crv.api
                                    /media/audio/* → AUDIO_ROOT (configurable)
 ```
@@ -152,4 +156,4 @@ Episode and cast listings are generated into the HTML as complete lists of plain
 
 ## Environments
 
-Every repo has a committed `.env.example` and an uncommitted `.env` per environment (`APP_ENV=dev|production`). Audio location, database connection, site URL and output paths are all set in `.env`.
+Every repo has a committed `.env.example` and an uncommitted `.env` per environment (`APP_ENV=dev|production`). Audio location, API address and key, site URL and output paths are all set in `.env`.
