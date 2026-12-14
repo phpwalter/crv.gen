@@ -69,6 +69,11 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
       episodes: s.episodes,
     }))),
 
+    // One show: full record, every episode (paged by the API), cast and crew.
+    showDetail: (slug) => once(`show:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}`)).data),
+    showEpisodes: (slug) => once(`episodes:${slug}`, () => all(`/shows/${encodeURIComponent(slug)}/episodes?sort=number`)),
+    showPeople: (slug) => once(`people:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/people`)).data),
+
     stats: () => once('stats', async () => {
       const [stats, shows] = [(await get('/stats')).data, await provider.shows()];
       const years = shows.flatMap((s) => [s.firstYear, s.lastYear]).filter(Boolean);

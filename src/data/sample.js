@@ -43,8 +43,24 @@ const shows = [
   { slug: 'zero-hour', title: 'Zero Hour', genre: 'mystery', firstYear: 1973, lastYear: 1974 },
 ];
 
+// Minimal show detail so show pages build without the API.
+function sampleDetail(slug) {
+  const s = shows.find((x) => x.slug === slug);
+  if (!s) return null;
+  return {
+    show_id: null, slug: s.slug, title: s.title, sort_title: s.title, format: 'Series',
+    genres: [genres.find((g) => g.slug === s.genre)?.name].filter(Boolean),
+    first_aired: s.firstYear ? `${s.firstYear}-01-01` : null, first_aired_precision: 'year',
+    last_aired: s.lastYear ? `${s.lastYear}-01-01` : null, last_aired_precision: 'year',
+    description: null, network_runs: [], characters: [], sources: [], completeness: null,
+  };
+}
+
 export default {
   async genres() { return genres; },
   async shows() { return shows; },
+  async showDetail(slug) { return sampleDetail(slug); },
+  async showEpisodes() { return []; },
+  async showPeople() { return []; },
   async stats() { return { showCount: 214, episodeCount: 5370, firstDecade: 1930, lastDecade: 1950 }; },
 };
