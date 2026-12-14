@@ -84,7 +84,7 @@ async function buildShowPage({ card, show, episodes, people, genre, siteImages, 
   const facts = [
     span && { label: 'On the air', value: span },
     genre && { label: 'Genre', value: genre.name, href: `/genre/${genre.slug}/` },
-    show.format && { label: 'Format', value: show.format },
+    show.format && show.format !== 'Unknown' && { label: 'Format', value: show.format },
     episodes.length && { label: 'Episodes logged', value: episodes.length.toLocaleString('en-US') },
     c.episodes_surviving != null && episodes.length && { label: 'Surviving', value: Number(c.episodes_surviving).toLocaleString('en-US') },
     c.episodes_on_hand && { label: 'In the collection', value: Number(c.episodes_on_hand).toLocaleString('en-US') },
