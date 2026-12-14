@@ -1,0 +1,67 @@
+// Master PNGs (crv.assets) → published WebP sizes in the web root.
+// Outputs are skipped when they are newer than their master, so rebuilds are quick.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import sharp from 'sharp';
+import { config } from '../config.js';
+
+async function mtime(p) {
+  try { return (await fs.stat(p)).mtimeMs; } catch { return 0; }
+}
+
+async function fresh(src, dest) {
+  return (await mtime(dest)) >= (await mtime(src));
+}
+
+function toUrl(relPath) {
+  return '/' + relPath.split(path.sep).join('/');
+}
+
+async function write(src, relOut, transform) {
+  const dest = path.join(config.paths.output, relOut);
+  if (!(await fresh(src, dest))) {
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await transform(sharp(src)).toFile(dest);
+  }
+  return dest;
+}
+
+/**
+ * Responsive set: <relDir>/<base>-<width>.webp for each width (never upscaled).
+ * Returns { src, srcset, sizes, width, height } for an <img>.
+ */
+export async function responsive(src, relDir, base, widths, sizes) {
+  const meta = await sharp(src).metadata();
+  const usable = [...new Set(widths.map((w) => Math.min(w, meta.width)))].sort((a, b) => a - b);
+  const entries = [];
+  for (const w of usable) {
+    const rel = path.join(relDir, `${base}-${w}.webp`);
+    await write(src, rel, (img) => img.resize({ width: w }).webp({ quality: config.images.quality, alphaQuality: 90 }));
+    entries.push({ url: toUrl(rel), w });
+  }
+  const largest = entries[entries.length - 1];
+  return {
+    src: largest.url,
+    srcset: entries.map((e) => `${e.url} ${e.w}w`).join(', '),
+    sizes,
+    width: largest.w,
+    height: Math.round((meta.height * largest.w) / meta.width),
+  };
+}
+
+/** One fixed-size WebP (no resizing), optionally cropped. Returns its URL. */
+export async function single(src, rel, extract) {
+  await write(src, rel, (img) => (extract ? img.extract(extract) : img).webp({ quality: 88, alphaQuality: 95 }));
+  return toUrl(rel);
+}
+
+/** A JPEG for social previews (og:image). Returns its URL. */
+export async function socialJpeg(src, rel, width = 1200) {
+  await write(src, rel, (img) => img.resize({ width }).flatten({ background: '#f2dfb8' }).jpeg({ quality: 82, mozjpeg: true }));
+  return toUrl(rel);
+}
+
+export async function size(src) {
+  const { width, height } = await sharp(src).metadata();
+  return { width, height };
+}

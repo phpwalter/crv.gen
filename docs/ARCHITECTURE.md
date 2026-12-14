@@ -119,6 +119,12 @@ What we don't do: hidden text, CSS image replacement (`text-indent:-9999px`), or
 
 The generator builds show alt text from the database `title` and first/last air years (`The Shadow, 1930–1954`), and genre alt text from the genre `name`. If the lettering on the art ever differs from that (an abbreviation, a different year span), an optional `card_alt` overrides it so the alt text always matches what the image shows.
 
+## Page width and phones (later)
+
+Pages have a minimum width of 880px (`--page-min` in site.css). Between 880 and 1100px the header and footer scale down (smaller logo, menu text and search box); below 880 the page stays 880px wide and the window scrolls sideways. No layout rules apply below 880 until the phone layout is designed.
+
+Phone art is already collected: `<show-slug>-card-mobile.png` (wide 2.84:1 cards). Genre pages use them at every size. For the regular 5:4 cards, `MOBILE_MAX` in `crv.gen/src/images/cards.js` sets the width below which they swap to the wide art; it is `null` (never) while the 880px minimum is in place. Templates use `<picture>`, so phone art slots in as an extra `<source>` with no template rewrite.
+
 ## Rebuild triggers
 
 | Trigger | Rebuilds |

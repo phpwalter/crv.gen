@@ -1,0 +1,65 @@
+// Local preview server for the generated site (dev only). No dependencies.
+//   /                → OUTPUT_PATH (directory URLs serve index.html)
+//   AUDIO_URL_BASE/* → AUDIO_ROOT, with range requests so the player can seek
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { config } from './config.js';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
+  '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.mp3': 'audio/mpeg',
+};
+
+function resolveInside(root, urlPath) {
+  const p = path.normalize(path.join(root, decodeURIComponent(urlPath)));
+  return p === root || p.startsWith(root + path.sep) ? p : null;   // no escaping the root
+}
+
+function send(res, file, req) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return notFound(res);
+    const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+    const range = req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+    if (range) {
+      const start = range[1] ? Number(range[1]) : 0;
+      const end = range[2] ? Math.min(Number(range[2]), st.size - 1) : st.size - 1;
+      if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+function notFound(res) {
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end('<!doctype html><title>Not found</title><p style="font-family:Georgia,serif;padding:2rem">Not built yet. <a href="/">Home</a></p>');
+}
+
+export function serve() {
+  const port = Number(new URL(config.siteUrl).port || 8080);
+  const outRoot = path.resolve(config.paths.output);
+  const audioRoot = path.resolve(config.paths.audioRoot);
+  const audioBase = config.urls.audio + '/';
+
+  http.createServer((req, res) => {
+    const urlPath = new URL(req.url, 'http://x').pathname;
+    let file;
+    if (urlPath.startsWith(audioBase)) {
+      file = resolveInside(audioRoot, urlPath.slice(audioBase.length));
+    } else {
+      file = resolveInside(outRoot, urlPath.endsWith('/') ? urlPath + 'index.html' : urlPath);
+      if (file && !path.extname(file) && fs.existsSync(path.join(file, 'index.html'))) {
+        res.writeHead(301, { Location: urlPath + '/' }); return res.end();
+      }
+    }
+    if (!file) return notFound(res);
+    send(res, file, req);
+  }).listen(port, () => {
+    console.log(`Serving ${outRoot} at http://localhost:${port}/  (audio: ${audioBase} → ${audioRoot})`);
+  });
+}
