@@ -23,13 +23,30 @@ export function roundedPlus(n) {
 
 export { showAlt, genreAlt };
 
+// The home page's era label: fixed, not computed from air dates (later revival
+// series would stretch it well past the golden age).
+export const GOLDEN_AGE = '1930s – 1950s';
+
+// Home page only: a show is featured when it has episodes logged, a genre when
+// it has shows. Everything still has its own page and appears on /genre/ and
+// the show listings. Sample data has no episode counts, so it isn't filtered.
+export function featuredShows(shows) {
+  return shows.filter((s) => s.episodes === undefined || (s.episodes?.logged ?? 0) > 0);
+}
+
+export function featuredGenres(genres, shows) {
+  const used = new Set(shows.map((s) => s.genre).filter(Boolean));
+  return genres.filter((g) => used.has(g.slug));
+}
+
 export async function buildHome({ siteImages, assets, now = new Date() }) {
   const db = await data();
   const date = localDate(config.home.timezone, now);
 
-  // Only shows and genres that have card art can be featured.
-  const shows = (await withShowCards(await db.shows())).filter((s) => s.img);
-  const genres = (await withGenreCards(await db.genres())).filter((g) => g.img);
+  // Featured: shows with episodes and genres with shows, and only those with card art.
+  const allShows = await db.shows();
+  const shows = (await withShowCards(featuredShows(allShows))).filter((s) => s.img);
+  const genres = (await withGenreCards(featuredGenres(await db.genres(), allShows))).filter((g) => g.img);
 
   const stats = await db.stats();
   const title = fitTitle(
@@ -54,7 +71,7 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
       stats: [
         { value: roundedPlus(stats.showCount), label: 'Radio Shows' },
         { value: roundedPlus(stats.episodeCount), label: 'Episodes' },
-        { value: `${stats.firstDecade}s – ${stats.lastDecade}s`, label: 'The Golden Age' },
+        { value: GOLDEN_AGE, label: 'The Golden Age' },
         { value: '100%', label: 'Free to Explore' },
       ],
       shows: dailyPick(shows, config.home.showCount, date, 'shows', (s) => s.slug),
