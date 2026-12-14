@@ -13,7 +13,7 @@ const command = process.argv[2] ?? 'help';
 const commands = {
   async config() {
     const { config } = await import('./config.js');
-    const safe = { ...config, db: { ...config.db, password: config.db.password ? '********' : '' } };
+    const safe = { ...config, api: { ...config.api, key: config.api.key ? config.api.key.slice(0, 12) + '…' : '' } };
     console.log(JSON.stringify(safe, null, 2));
   },
 

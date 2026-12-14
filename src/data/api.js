@@ -1,0 +1,94 @@
+// Data from the crv.api server (DATA_SOURCE=api). The generator is an ordinary
+// API client: it never connects to the database, and uses its own key
+// (CRV_API_KEY, read + build scopes) like any outside user.
+//
+// Returns the same shapes as sample.js, so the page builders don't change.
+const MAX_RETRIES = 3;
+
+export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, sleep = defaultSleep } = {}) {
+  if (!url || !key) {
+    throw new Error('DATA_SOURCE=api needs CRV_API_URL and CRV_API_KEY in .env');
+  }
+  const base = url.replace(/\/+$/, '');
+  const cache = new Map();
+
+  async function get(path, attempt = 0) {
+    let res;
+    try {
+      res = await fetchImpl(base + path, { headers: { 'X-API-Key': key, Accept: 'application/json' } });
+    } catch (err) {
+      throw new Error(`Can't reach the API at ${base} (${err.cause?.code || err.message}). Is crv.api running?`);
+    }
+    if (res.status === 429 && attempt < MAX_RETRIES) {
+      const wait = Math.min(parseInt(res.headers.get('retry-after') || '5', 10), 60);
+      await sleep(wait * 1000);
+      return get(path, attempt + 1);
+    }
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(`API ${res.status} for ${path}: ${body?.error?.message || res.statusText}`);
+    }
+    return body;
+  }
+
+  // Every page of a list endpoint (follows meta.next_offset).
+  async function all(path) {
+    const sep = path.includes('?') ? '&' : '?';
+    const items = [];
+    let offset = 0;
+    while (offset !== null) {
+      const body = await get(`${path}${sep}limit=1000&offset=${offset}`);
+      items.push(...body.data);
+      offset = body.meta?.next_offset ?? null;
+    }
+    return items;
+  }
+
+  function once(name, load) {
+    if (!cache.has(name)) cache.set(name, load());
+    return cache.get(name);
+  }
+
+  const provider = {
+    // Site genres: those with an intro or at least one show. Episode-only
+    // genres (Suspense, Romance, ...) have neither and get no page.
+    genres: () => once('genres', async () => (await get('/genres')).data
+      .filter((g) => g.description || g.show_count > 0)
+      .map((g) => ({ slug: g.slug, name: g.name, intro: g.description || '', showCount: g.show_count }))),
+
+    shows: () => once('shows', async () => (await all('/shows')).map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      title: s.title,
+      sortTitle: s.sort_title,
+      genre: s.genre?.slug ?? null,
+      format: s.format,
+      description: s.description,
+      firstYear: year(s.first_aired?.date),
+      lastYear: year(s.last_aired?.date),
+      episodes: s.episodes,
+    }))),
+
+    stats: () => once('stats', async () => {
+      const [stats, shows] = [(await get('/stats')).data, await provider.shows()];
+      const years = shows.flatMap((s) => [s.firstYear, s.lastYear]).filter(Boolean);
+      return {
+        showCount: stats.shows,
+        episodeCount: stats.episodes,
+        peopleCount: stats.people,
+        firstDecade: years.length ? Math.floor(Math.min(...years) / 10) * 10 : null,
+        lastDecade: years.length ? Math.floor(Math.max(...years) / 10) * 10 : null,
+      };
+    }),
+  };
+  return provider;
+}
+
+function year(date) {
+  const y = date ? parseInt(String(date).slice(0, 4), 10) : NaN;
+  return Number.isFinite(y) ? y : null;
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

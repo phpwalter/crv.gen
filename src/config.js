@@ -46,13 +46,9 @@ export const config = Object.freeze({
     ['instagram', 'Instagram', 'SOCIAL_INSTAGRAM'],
     ['youtube', 'YouTube', 'SOCIAL_YOUTUBE'],
   ].map(([key, name, setting]) => ({ key, name, url: optional(setting, '') }))),
-  db: Object.freeze({
-    host: optional('DB_HOST', 'localhost'),
-    port: parseInt(optional('DB_PORT', '5432'), 10),
-    database: optional('DB_NAME', 'crv'),
-    schema: optional('DB_SCHEMA', 'crv'),
-    user: optional('DB_USER', 'crv_gen'),
-    password: optional('DB_PASSWORD', ''),
+  api: Object.freeze({
+    url: optional('CRV_API_URL', 'http://localhost:8081/v1').replace(/\/+$/, ''),
+    key: optional('CRV_API_KEY', ''),
   }),
   paths: Object.freeze({
     fe: resolvePath('FE_PATH'),

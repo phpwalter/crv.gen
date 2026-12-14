@@ -1,6 +1,6 @@
 # crv.gen
 
-Static site generator for the **Classic Radio Vault**. It reads the `crv` PostgreSQL database (stored procedures only), renders the page templates from `crv.fe`, optimizes images from the master folder, and writes the complete web root, sitemaps included.
+Static site generator for the **Classic Radio Vault**. It reads its data from the [crv.api](https://github.com/phpwalter/crv.api) server with its own key (it never connects to the database), renders the page templates from `crv.fe`, optimizes images from the master folder, and writes the complete web root, sitemaps included.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the five repos fit together.
 
@@ -9,7 +9,7 @@ Related repos: [crv.db](https://github.com/phpwalter/crv.db) · [crv.api](https:
 ## Requirements
 
 - Node.js 20+
-- Access to the `crv` database as a role that may only `EXECUTE` the generator's functions
+- The crv.api server running, and a key with the `read` and `build` scopes (`CRV_API_KEY`)
 
 ## Setup
 
@@ -43,7 +43,7 @@ src/
 ├── cli.js          command entry point
 ├── config.js       .env loading and validation
 ├── lib/            slugs, daily seeded selection, shared helpers
-├── data/           data access: sample.js (DATA_SOURCE=sample) now, stored-procedure calls later
+├── data/           data access: api.js (DATA_SOURCE=api) or sample.js (DATA_SOURCE=sample)
 ├── build/          one module per page type (home.js, …)
 ├── render/         Nunjucks environment, shared page context, static file copy
 ├── serve.js        local preview server
@@ -55,4 +55,4 @@ docs/               architecture notes
 
 ## Configuration
 
-All settings are in `.env` (see `.env.example`). Each environment (dev, production) has its own `.env`, and `.env` files are never committed. The audio location (`AUDIO_ROOT`, `AUDIO_URL_BASE`), database connection, input/output paths and site URL all change between environments.
+All settings are in `.env` (see `.env.example`). Each environment (dev, production) has its own `.env`, and `.env` files are never committed. The audio location (`AUDIO_ROOT`, `AUDIO_URL_BASE`), API address and key, input/output paths and site URL all change between environments.
