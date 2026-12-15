@@ -9,6 +9,7 @@ import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
+import { serialTitles } from '../lib/episode-title.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -72,6 +73,7 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
 }
 
 async function buildShowPage({ card, show, episodes, people, genre, siteImages, assets, now }) {
+  const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
   const span = yearRange(show.first_aired, show.last_aired);
   const { performers, crew } = castGroups(people);
@@ -124,7 +126,8 @@ async function buildShowPage({ card, show, episodes, people, genre, siteImages, 
     cast: { featured, more: moreCast, crew },
     episodes: episodes.map((e) => ({
       ...e,
-      title: e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null,
+      title: serial(e) || (e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null),
+      partInTitle: !!serial(e),
       href: LINKED.episodes ? episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) : null,
       date: formatDate(e.released, e.released_precision),
       status: recordingLabel(e.recording_status),
