@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter } from '../src/lib/person-text.js';
+import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, foldSerials } from '../src/lib/person-text.js';
 
 test('life years and line', () => {
   assert.equal(lifeYears('1916-03-16', '2004-03-02'), '1916–2004');
@@ -51,4 +51,19 @@ test('index letters', () => {
   assert.equal(indexLetter('Émile, Zola'), 'E');
   assert.equal(indexLetter('1st Voice'), '#');
   assert.equal(indexLetter(''), '#');
+});
+
+test('serial parts fold into one row', () => {
+  const ep = (number, title, sortDate, characters = ['Jack']) => ({ number, title, sortDate, precision: 'day', date: sortDate, role: 'Actor', characters });
+  const rows = foldSerials([
+    ep(166, 'Yolo County', '1939-09-06'), ep(167, 'Yolo County', '1939-09-07'), ep(168, 'Yolo County', '1939-09-08'),
+    ep(171, 'Eight Kinds of Murder', '1941-05-12', ['Sarin']),
+    ep(172, null, '1941-05-19'), ep(173, null, '1941-05-26'),
+  ]);
+  assert.deepEqual(rows.map((r) => [r.title, r.parts, r.number, r.date]), [
+    ['Yolo County', 3, '166–168', 'September 6–8, 1939'],
+    ['Eight Kinds of Murder', 1, 171, '1941-05-12'],
+    [null, 1, 172, '1941-05-19'],
+    [null, 1, 173, '1941-05-26'],
+  ]);
 });

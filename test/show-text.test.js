@@ -26,6 +26,7 @@ test('network run lines', () => {
     'Syndicated · April 11, 1945 – October 25, 1950 · 30 minutes',
   );
   assert.equal(dateSpan('1947-01-01', 'year', '1947-06-01', 'month'), '1947 – June 1947');
+  assert.equal(dateSpan('1939-09-06', 'day', '1939-09-29', 'day'), 'September 6–29, 1939');
 });
 
 test('cast groups: performers, then crew by role', () => {

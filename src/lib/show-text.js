@@ -41,6 +41,10 @@ export function runLine(run) {
 export function dateSpan(a, ap, b, bp) {
   const ya = String(a).slice(0, 4);
   const yb = String(b).slice(0, 4);
+  if (ya === yb && ap === 'day' && bp === 'day' && String(a).slice(5, 7) === String(b).slice(5, 7)) {
+    const [month, day] = formatDate(a, ap).replace(/,? \d{4}$/, '').split(' ');
+    return `${month} ${day}–${Number(String(b).slice(8, 10))}, ${ya}`;
+  }
   if (ya === yb && ap !== 'year' && bp !== 'year') {
     const first = formatDate(a, ap).replace(/,? \d{4}$/, '');
     return `${first} – ${formatDate(b, bp)}`;

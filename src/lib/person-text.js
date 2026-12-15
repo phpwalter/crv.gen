@@ -1,5 +1,5 @@
 // Text for person pages: life dates, credits grouped by show, summaries, links.
-import { formatDate } from './show-text.js';
+import { formatDate, dateSpan } from './show-text.js';
 
 const year = (d) => (d ? Number(String(d).slice(0, 4)) : null);
 
@@ -47,6 +47,7 @@ export function creditsByShow(person) {
       title: c.title && c.title.toLowerCase() !== 'unknown' ? c.title : null,
       date: formatDate(c.released, c.released_precision || 'day'),
       sortDate: c.released || '9999',
+      precision: c.released_precision || 'day',
       role: c.role,
       performer: c.is_performer,
       characters: (c.characters || []).filter(Boolean),
@@ -57,17 +58,49 @@ export function creditsByShow(person) {
     const ys = s.years.filter(Boolean);
     const roles = [...s.roles];
     s.episodes.sort((a, b) => a.sortDate.localeCompare(b.sortDate) || (a.number ?? 0) - (b.number ?? 0));
+    const rows = foldSerials(s.episodes);
     return {
       slug: s.slug,
       title: s.title,
       roles,
       oneRole: roles.length === 1,
       episodes: s.episodes,
+      rows,
       showCredit: s.showCredit,
       first: ys.length ? Math.min(...ys) : null,
       last: ys.length ? Math.max(...ys) : null,
     };
   }).sort((a, b) => (a.first ?? 9999) - (b.first ?? 9999) || a.title.localeCompare(b.title));
+}
+
+/**
+ * Serials repeat one title across many consecutive episodes ("Yolo County: Battle
+ * of the Century", parts 166–183). Consecutive episodes with the same title, role
+ * and characters become one row: { title, parts, number: '166–183', date: 'September 6 – 29, 1939' }.
+ */
+export function foldSerials(episodes) {
+  const rows = [];
+  for (const e of episodes) {
+    const prev = rows[rows.length - 1];
+    const same = prev && e.title && prev.title === e.title && prev.role === e.role
+      && prev.characters.join('|') === e.characters.join('|') && (prev.creditedAs || '') === (e.creditedAs || '');
+    if (same) { prev.items.push(e); continue; }
+    rows.push({ ...e, items: [e] });
+  }
+  return rows.map((r) => {
+    if (r.items.length === 1) return { ...r, parts: 1, items: undefined };
+    const first = r.items[0];
+    const last = r.items[r.items.length - 1];
+    return {
+      ...r,
+      items: undefined,
+      parts: r.items.length,
+      number: first.number && last.number ? `${first.number}–${last.number}` : (first.number || ''),
+      date: first.sortDate && last.sortDate && first.date !== last.date
+        ? dateSpan(first.sortDate, first.precision, last.sortDate, last.precision)
+        : first.date,
+    };
+  });
 }
 
 /** "Actor · 149 episodes · 1939–1982" for a show block. */
