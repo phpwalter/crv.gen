@@ -35,6 +35,8 @@ export function firstSentence(text) {
   }
   return t;
 }
+const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /** The show's serials in broadcast order, each with its parts (episodes sorted by part). */
@@ -198,8 +200,8 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
         urlPath: s.href, key: 'stories',
         crumbs: [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, showCrumb, { label: sec.stories.title, href: `/shows/${slug}/stories/` }, { label: s.title }],
         title: fitTitle(`${s.title} — ${show.title} Serial in ${s.parts.length} Parts | ${config.siteName}`, `${s.title} — ${show.title} | ${config.siteName}`, `${s.title} — ${show.title}`),
-        description: `${s.title}, a ${show.title} serial in ${s.parts.length} parts. ${s.teaser}`,
-        heading: s.title, intro: `A ${show.title} serial in ${s.parts.length} parts.`,
+        description: `${s.title}, ${article(show.title)} ${show.title} serial in ${s.parts.length} parts. ${s.teaser}`,
+        heading: s.title, intro: `${cap(article(show.title))} ${show.title} serial in ${s.parts.length} parts.`,
         body: {
           kind: 'serial', parts,
           prev: serials[i - 1] ? { title: serials[i - 1].title, href: serials[i - 1].href } : null,
