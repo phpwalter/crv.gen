@@ -83,7 +83,7 @@ export function foldSerials(episodes) {
   for (const e of episodes) {
     const prev = rows[rows.length - 1];
     const same = prev && e.title && prev.title === e.title && prev.role === e.role
-      && prev.characters.join('|') === e.characters.join('|') && (prev.creditedAs || '') === (e.creditedAs || '');
+      && [...prev.characters].sort().join('|') === [...e.characters].sort().join('|') && (prev.creditedAs || '') === (e.creditedAs || '');
     if (same) { prev.items.push(e); continue; }
     rows.push({ ...e, items: [e] });
   }

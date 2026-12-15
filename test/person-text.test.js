@@ -57,13 +57,14 @@ test('serial parts fold into one row', () => {
   const ep = (number, title, sortDate, characters = ['Jack']) => ({ number, title, sortDate, precision: 'day', date: sortDate, role: 'Actor', characters });
   const rows = foldSerials([
     ep(166, 'Yolo County', '1939-09-06'), ep(167, 'Yolo County', '1939-09-07'), ep(168, 'Yolo County', '1939-09-08'),
-    ep(171, 'Eight Kinds of Murder', '1941-05-12', ['Sarin']),
-    ep(172, null, '1941-05-19'), ep(173, null, '1941-05-26'),
+    ep(171, 'Eight Kinds of Murder', '1941-05-12', ['Sarin', 'Ann']),
+    ep(172, 'Eight Kinds of Murder', '1941-05-13', ['Ann', 'Sarin']),
+    ep(173, null, '1941-05-19'), ep(174, null, '1941-05-26'),
   ]);
   assert.deepEqual(rows.map((r) => [r.title, r.parts, r.number, r.date]), [
     ['Yolo County', 3, '166–168', 'September 6–8, 1939'],
-    ['Eight Kinds of Murder', 1, 171, '1941-05-12'],
-    [null, 1, 172, '1941-05-19'],
-    [null, 1, 173, '1941-05-26'],
+    ['Eight Kinds of Murder', 2, '171–172', 'May 12–13, 1941'],
+    [null, 1, 173, '1941-05-19'],
+    [null, 1, 174, '1941-05-26'],
   ]);
 });
