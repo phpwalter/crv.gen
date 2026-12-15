@@ -8,6 +8,7 @@ import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
+import { episodeArt } from '../images/episodes.js';
 
 const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? t : null);
 
@@ -55,6 +56,7 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
   const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
   const urlPath = episodePath(show.slug, ref(e));
   const label = episodeLabel(e);
+  const art = await episodeArt({ showSlug: show.slug, genreSlug: show.genre, pagePath: urlPath, images: e.images });
   const aired = formatDate(e.released, e.released_precision || 'day');
   const year = e.released ? String(e.released).slice(0, 4) : '';
   const synopsis = paragraphs(e.synopsis || '');
@@ -99,7 +101,7 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
       ),
       description,
       canonical: absolute(urlPath),
-      ogImage: absolute(show.img ? show.img.src : siteImages.heroOg),
+      ogImage: absolute(art ? art.og : show.img ? show.img.src : siteImages.heroOg),
       noindex: thin,
       bodyClass: 'page-episode',
     },
@@ -107,6 +109,7 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
     show: { slug: show.slug, title: show.title, img: show.img, alt: show.alt },
     episode: {
       label,
+      art,
       untitled: !realTitle(e.title),
       number: e.episode_number,
       aired,
@@ -129,13 +132,13 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
       prev: e._prev ? { label: episodeLabel(e._prev), number: realTitle(e._prev.title) ? e._prev.episode_number : null, href: episodePath(show.slug, ref(e._prev)) } : null,
       next: e._next ? { label: episodeLabel(e._next), number: realTitle(e._next.title) ? e._next.episode_number : null, href: episodePath(show.slug, ref(e._next)) } : null,
     },
-    jsonld: [breadcrumbLd(crumbs), episodeLd({ e, show, urlPath, label, cast, crew, description })],
+    jsonld: [breadcrumbLd(crumbs), episodeLd({ e, show, urlPath, label, cast, crew, description, art })],
   };
   await renderPage('pages/episode.njk', urlPath, context);
-  return { path: urlPath, noindex: thin, images: [] };
+  return { path: urlPath, noindex: thin, images: art ? [absolute(art.src)] : [] };
 }
 
-function episodeLd({ e, show, urlPath, label, cast, crew, description }) {
+function episodeLd({ e, show, urlPath, label, cast, crew, description, art }) {
   const who = (p) => ({ '@type': 'Person', name: p.name, ...(p.slug ? { url: absolute(`/people/${p.slug}/`) } : {}) });
   const byRole = (re) => crew.filter((c) => re.test(c.role)).map(who);
   const writers = byRole(/writer|adapt|author/i);
@@ -149,6 +152,7 @@ function episodeLd({ e, show, urlPath, label, cast, crew, description }) {
     ...(e.episode_number != null ? { episodeNumber: e.episode_number } : {}),
     ...(e.released ? { datePublished: String(e.released).slice(0, e.released_precision === 'year' ? 4 : e.released_precision === 'month' ? 7 : 10) } : {}),
     partOfSeries: { '@type': 'RadioSeries', name: show.title, url: absolute(`/shows/${show.slug}/`) },
+    ...(art ? { image: { '@type': 'ImageObject', url: absolute(art.src), width: art.width, height: art.height, ...(art.alt ? { caption: art.alt } : {}), ...(art.credit ? { creditText: art.credit } : {}) } } : {}),
     ...(cast.length ? { actor: cast.map(who) } : {}),
     ...(writers.length ? { author: writers } : {}),
     ...(directors.length ? { director: directors } : {}),

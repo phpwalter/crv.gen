@@ -61,6 +61,12 @@ export async function socialJpeg(src, rel, width = 1200) {
   return toUrl(rel);
 }
 
+/** A JPEG cropped to the 1.91:1 shape social sites show (1200×628), from the centre. Returns its URL. */
+export async function socialCrop(src, rel, width = 1200, height = 628) {
+  await write(src, rel, (img) => img.resize({ width, height, fit: 'cover', position: 'centre' }).flatten({ background: '#f2dfb8' }).jpeg({ quality: 82, mozjpeg: true }));
+  return toUrl(rel);
+}
+
 export async function size(src) {
   const { width, height } = await sharp(src).metadata();
   return { width, height };
