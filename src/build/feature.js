@@ -82,9 +82,30 @@ function shiftDay(ymd, days) {
 }
 
 /**
+ * Does the episode's stream actually play? Asks the API for the address (with the site's
+ * audio key, as the page will) and fetches the first byte. Some stream files are broken on
+ * the stream host, so the daily pick prefers one that answers.
+ */
+async function streamWorks(episodeId) {
+  if (!config.player.key) return false;
+  try {
+    const res = await fetch(`${config.api.url}/episodes/${episodeId}/audio`, {
+      headers: { 'X-API-Key': config.player.key, Accept: 'application/json' }, signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return false;
+    const { data } = await res.json();
+    const head = await fetch(data.url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(15000) });
+    await head.body?.cancel();
+    return head.status === 200 || head.status === 206;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * "N Years Ago Today": an episode first aired on today's date (site time zone).
- * Several on one day: the choice moves on each year. None that day: the nearest earlier day
- * within a week ("This Week").
+ * Several on one day: the choice moves on each year, skipping any whose stream doesn't play.
+ * None that day: the nearest earlier day within a week ("This Week").
  */
 export async function anniversary({ card, now = new Date() }) {
   const db = await data();
@@ -94,7 +115,13 @@ export async function anniversary({ card, now = new Date() }) {
     const day = shiftDay(today, back);
     const rows = await db.onThisDay(card.slug, day.slice(5));
     if (!rows.length) continue;
-    const pick = rows[year % rows.length];
+    const start = year % rows.length;
+    const order = rows.map((_, i) => rows[(start + i) % rows.length]);
+    let pick = order[0];
+    let playable = false;
+    for (const candidate of order) {
+      if (await streamWorks(candidate.id)) { pick = candidate; playable = true; break; }
+    }
     const e = await db.episode(pick.id);
     if (!e) continue;
     const aired = String(e.released).slice(0, 10);
@@ -108,7 +135,7 @@ export async function anniversary({ card, now = new Date() }) {
       href,
       synopsis: e.synopsis || '',
       art: await episodeArt({ showSlug: card.slug, genreSlug: card.genre, pagePath: href, images: e.images }),
-      player: config.player.key ? { episodeId: e.episode_id, apiUrl: config.player.apiUrl, key: config.player.key } : null,
+      player: playable ? { episodeId: e.episode_id, apiUrl: config.player.apiUrl, key: config.player.key } : null,
     };
   }
   return null;
