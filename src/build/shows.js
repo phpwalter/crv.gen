@@ -12,7 +12,7 @@ import { episodeSlug } from '../lib/slug.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
-export const LINKED = Object.freeze({ people: false, episodes: false });
+export const LINKED = Object.freeze({ people: true, episodes: false });
 
 // Cast entries shown with a portrait and their characters; the rest are listed by name.
 const FEATURED_CAST = 24;

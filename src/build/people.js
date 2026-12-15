@@ -1,0 +1,139 @@
+// Person pages: /people/ (everyone, A–Z) and /people/<slug>/ (one person and their radio credits).
+import { config } from '../config.js';
+import { data } from '../data/index.js';
+import { baseContext, absolute } from '../render/context.js';
+import { renderPage } from '../render/env.js';
+import { portraitLarge } from '../images/people.js';
+import { fitDescription, fitTitle } from '../lib/seo-text.js';
+import { breadcrumbLd } from '../seo/jsonld.js';
+import { paragraphs } from '../lib/show-text.js';
+import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter } from '../lib/person-text.js';
+
+const CONCURRENCY = 8;
+
+export async function buildPeopleIndex({ siteImages, assets, now = new Date() }) {
+  const db = await data();
+  const people = await db.people();
+  const letters = new Map();
+  for (const p of people) {
+    const letter = indexLetter(p.sort_name);
+    if (!letters.has(letter)) letters.set(letter, []);
+    letters.get(letter).push({ slug: p.slug, name: p.name, sortName: p.sort_name, credits: p.credits, hasPortrait: Boolean(p.portrait) });
+  }
+  const groups = [...letters.entries()].sort(([a], [b]) => (a === '#') - (b === '#') || a.localeCompare(b))
+    .map(([letter, list]) => ({ letter, people: list }));
+  const intro = 'The actors, announcers, writers, directors and composers of old-time radio. '
+    + 'Each page lists the shows and episodes they worked on and the characters they played.';
+  const crumbs = [{ label: 'Home', href: '/' }, { label: 'People' }];
+
+  const context = {
+    ...baseContext({ section: 'people', images: siteImages, assets, now }),
+    page: {
+      title: fitTitle(`Old-Time Radio Actors, Writers & Crew A–Z | ${config.siteName}`, `Old-Time Radio People A–Z | ${config.siteName}`),
+      description: fitDescription(intro),
+      canonical: absolute('/people/'),
+      ogImage: absolute(siteImages.heroOg),
+      bodyClass: 'page-people-list',
+    },
+    breadcrumb: crumbs,
+    intro,
+    summary: `${people.length.toLocaleString('en-US')} people`,
+    groups,
+    jsonld: [breadcrumbLd(crumbs)],
+  };
+  await renderPage('pages/person-list.njk', '/people/', context);
+  return [{ path: '/people/', images: [] }];
+}
+
+export async function buildPersonPages({ siteImages, assets, now = new Date(), only = null }) {
+  const db = await data();
+  const people = await db.people();
+  const todo = people.filter((p) => !only || only.includes(p.slug));
+  // A few at a time: 930 people one after another would wait on the API most of the build.
+  const pages = [];
+  let next = 0;
+  async function worker() {
+    while (next < todo.length) {
+      const summary = todo[next++];
+      const person = await db.personDetail(summary.slug);
+      if (person) pages.push(await buildPersonPage({ person, siteImages, assets, now }));
+    }
+  }
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  return pages.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+async function buildPersonPage({ person, siteImages, assets, now }) {
+  const slug = person.slug;
+  const urlPath = `/people/${slug}/`;
+  const name = person.full_name;
+  const groups = creditsByShow(person).map((g) => ({ ...g, line: showCreditLine(g) }));
+  const totals = creditTotals(groups);
+  const portrait = await portraitLarge({ slug, folder: person.folder_name, portrait: person.portrait?.may_publish === false ? null : person.portrait?.file_name });
+  const years = lifeYears(person.born, person.died);
+  const bio = paragraphs(person.bio || '');
+  const works = person.source_works || [];
+  const thin = !groups.length && !bio.length && !works.length;
+  const description = fitDescription(person.bio && person.bio.length > 80 ? person.bio : personDescription(name, groups, totals));
+
+  const facts = [
+    totals.roles.length && { label: totals.roles.length === 1 ? 'Role' : 'Roles', value: totals.roles.join(', ') },
+    totals.shows && { label: totals.shows === 1 ? 'Show' : 'Shows', value: String(totals.shows) },
+    totals.episodes && { label: 'Episodes', value: totals.episodes.toLocaleString('en-US') },
+    totals.first && { label: 'On the air', value: totals.first === totals.last ? String(totals.first) : `${totals.first}–${totals.last}` },
+  ].filter(Boolean);
+
+  const crumbs = [{ label: 'Home', href: '/' }, { label: 'People', href: '/people/' }, { label: name }];
+  const context = {
+    ...baseContext({ section: 'people', images: siteImages, assets, now }),
+    page: {
+      title: fitTitle(
+        ...(years && !years.includes(' ') ? [`${name} (${years}) — Old-Time Radio Credits | ${config.siteName}`] : []),
+        `${name} — Old-Time Radio Credits | ${config.siteName}`,
+        `${name} | ${config.siteName}`,
+        name,
+      ),
+      description,
+      canonical: absolute(urlPath),
+      ogImage: absolute(portrait ? portrait.src : siteImages.heroOg),
+      ogType: 'profile',
+      noindex: thin,
+      bodyClass: 'page-person',
+    },
+    breadcrumb: crumbs,
+    person: {
+      name,
+      portrait,
+      portraitYear: person.portrait?.taken_year ? `${person.portrait.taken_year_circa ? 'c. ' : ''}${person.portrait.taken_year}` : '',
+      life: lifeLine(person),
+      aliases: (person.aliases || []).map((a) => a.name),
+      bio,
+      facts,
+      links: outsideLinks(person.links),
+      works,
+      sources: (person.sources || []).filter((s) => s.source || s.url),
+    },
+    groups,
+    jsonld: [breadcrumbLd(crumbs), personLd({ person, urlPath, portrait, totals, description })],
+  };
+  await renderPage('pages/person.njk', urlPath, context);
+  return { path: urlPath, noindex: thin, images: portrait ? [absolute(portrait.src)] : [] };
+}
+
+function personLd({ person, urlPath, portrait, totals, description }) {
+  const date = (d, prec) => (d ? (prec === 'year' ? String(d).slice(0, 4) : String(d).slice(0, 10)) : null);
+  const sameAs = outsideLinks(person.links).filter((l) => l.label !== 'Sound clip').map((l) => l.url);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: person.full_name,
+    url: absolute(urlPath),
+    description,
+    ...(portrait ? { image: absolute(portrait.src) } : {}),
+    ...(person.born ? { birthDate: date(person.born, person.born_precision) } : {}),
+    ...(person.died ? { deathDate: date(person.died, person.died_precision) } : {}),
+    ...(person.aliases?.length ? { alternateName: person.aliases.map((a) => a.name) } : {}),
+    ...(totals.roles.length ? { jobTitle: totals.roles.join(', ') } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+  };
+}

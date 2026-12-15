@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter } from '../src/lib/person-text.js';
+
+test('life years and line', () => {
+  assert.equal(lifeYears('1916-03-16', '2004-03-02'), '1916–2004');
+  assert.equal(lifeYears('1916-03-16', null), 'born 1916');
+  assert.equal(lifeYears(null, null), '');
+  assert.equal(lifeLine({ born: '1916-03-16', born_precision: 'day', died: '2004-01-01', died_precision: 'year' }), 'Born March 16, 1916 · Died 2004');
+});
+
+const person = {
+  show_credits: [{ show_slug: 'i-love-a-mystery', show: 'I Love a Mystery', role: 'Actor', start: '1939-01-16', end: '1944-12-29' }],
+  episode_credits: [
+    { episode_id: 2, show_slug: 'cbs-radio-mystery-theater', show: 'CBS Radio Mystery Theater', number: 45, title: 'The Horse', released: '1974-02-24', released_precision: 'day', role: 'Actor', is_performer: true, characters: ['Crissie'] },
+    { episode_id: 1, show_slug: 'cbs-radio-mystery-theater', show: 'CBS Radio Mystery Theater', number: 3, title: 'unknown', released: '1974-01-08', released_precision: 'day', role: 'Actor', is_performer: true, characters: null },
+    { episode_id: 9, show_slug: 'i-love-a-mystery', show: 'I Love a Mystery', number: 7, title: 'Temple', released: '1940-05-01', released_precision: 'month', role: 'Actor', is_performer: true, characters: ['Sunny'] },
+  ],
+};
+
+test('credits grouped by show, oldest show first, episodes by date', () => {
+  const g = creditsByShow(person);
+  assert.deepEqual(g.map((x) => [x.slug, x.first, x.last, x.episodes.length]), [
+    ['i-love-a-mystery', 1939, 1944, 1],
+    ['cbs-radio-mystery-theater', 1974, 1974, 2],
+  ]);
+  assert.deepEqual(g[1].episodes.map((e) => [e.number, e.title, e.date]), [[3, null, 'January 8, 1974'], [45, 'The Horse', 'February 24, 1974']]);
+  assert.equal(g[0].episodes[0].date, 'May 1940');
+  assert.equal(showCreditLine(g[1]), 'Actor · 2 episodes · 1974');
+});
+
+test('totals and description', () => {
+  const g = creditsByShow(person);
+  const t = creditTotals(g);
+  assert.deepEqual(t, { roles: ['Actor'], episodes: 3, shows: 2, first: 1939, last: 1974 });
+  assert.equal(personDescription('Mercedes McCambridge', g, t),
+    'Mercedes McCambridge: actor in 3 episodes of I Love a Mystery and CBS Radio Mystery Theater (1939–1974). Old-time radio credits, characters and episodes.');
+  assert.match(personDescription('Nobody', [], creditTotals([])), /^Nobody in the Classic Radio Vault/);
+});
+
+test('outside links skip photo sources', () => {
+  assert.deepEqual(outsideLinks([
+    { source: 'photo_link', url: 'http://x.example/a.jpg' },
+    { source: 'web_page', url: 'https://www.otrr.org/page' },
+    { source: 'web_page', url: 'not a url' },
+  ]), [{ url: 'https://www.otrr.org/page', label: 'Web page', host: 'otrr.org' }]);
+});
+
+test('index letters', () => {
+  assert.equal(indexLetter('Morris, Chester'), 'M');
+  assert.equal(indexLetter('Émile, Zola'), 'E');
+  assert.equal(indexLetter('1st Voice'), '#');
+  assert.equal(indexLetter(''), '#');
+});

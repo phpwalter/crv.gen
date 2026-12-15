@@ -1,0 +1,119 @@
+// Text for person pages: life dates, credits grouped by show, summaries, links.
+import { formatDate } from './show-text.js';
+
+const year = (d) => (d ? Number(String(d).slice(0, 4)) : null);
+
+/** "1916–2004" from born/died; "born 1916" / "died 2004" when only one is known; '' for neither. */
+export function lifeYears(born, died) {
+  const b = year(born);
+  const d = year(died);
+  if (b && d) return `${b}–${d}`;
+  if (b) return `born ${b}`;
+  if (d) return `died ${d}`;
+  return '';
+}
+
+/** "Born March 16, 1916 · Died March 2, 2004" with each date at its own precision. */
+export function lifeLine(p) {
+  return [
+    p.born ? `Born ${formatDate(p.born, p.born_precision || 'day')}` : '',
+    p.died ? `Died ${formatDate(p.died, p.died_precision || 'day')}` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/**
+ * Episode and show credits grouped by show, oldest show first:
+ * [{ slug, title, roles: ['Actor'], episodes: [...], first, last, showCredit }]
+ */
+export function creditsByShow(person) {
+  const shows = new Map();
+  const get = (slug, title) => {
+    if (!shows.has(slug)) shows.set(slug, { slug, title, roles: new Set(), episodes: [], years: [], showCredit: false });
+    return shows.get(slug);
+  };
+  for (const c of person.show_credits || []) {
+    const s = get(c.show_slug, c.show);
+    s.roles.add(c.role);
+    s.showCredit = true;
+    s.years.push(year(c.start), year(c.end));
+  }
+  for (const c of person.episode_credits || []) {
+    const s = get(c.show_slug, c.show);
+    s.roles.add(c.role);
+    s.years.push(year(c.released));
+    s.episodes.push({
+      id: c.episode_id,
+      number: c.number,
+      title: c.title && c.title.toLowerCase() !== 'unknown' ? c.title : null,
+      date: formatDate(c.released, c.released_precision || 'day'),
+      sortDate: c.released || '9999',
+      role: c.role,
+      performer: c.is_performer,
+      characters: (c.characters || []).filter(Boolean),
+      creditedAs: c.credited_as,
+    });
+  }
+  return [...shows.values()].map((s) => {
+    const ys = s.years.filter(Boolean);
+    const roles = [...s.roles];
+    s.episodes.sort((a, b) => a.sortDate.localeCompare(b.sortDate) || (a.number ?? 0) - (b.number ?? 0));
+    return {
+      slug: s.slug,
+      title: s.title,
+      roles,
+      oneRole: roles.length === 1,
+      episodes: s.episodes,
+      showCredit: s.showCredit,
+      first: ys.length ? Math.min(...ys) : null,
+      last: ys.length ? Math.max(...ys) : null,
+    };
+  }).sort((a, b) => (a.first ?? 9999) - (b.first ?? 9999) || a.title.localeCompare(b.title));
+}
+
+/** "Actor · 149 episodes · 1939–1982" for a show block. */
+export function showCreditLine(s) {
+  const eps = s.episodes.length ? `${s.episodes.length} ${s.episodes.length === 1 ? 'episode' : 'episodes'}` : (s.showCredit ? 'series credit' : '');
+  const yrs = s.first ? (s.first === s.last ? String(s.first) : `${s.first}–${s.last}`) : '';
+  return [s.roles.join(', '), eps, yrs].filter(Boolean).join(' · ');
+}
+
+/** Overall summary: { roles: ['Actor'], episodes: 149, shows: 2, first, last }. */
+export function creditTotals(groups) {
+  const roles = [...new Set(groups.flatMap((g) => g.roles))];
+  const ids = new Set(groups.flatMap((g) => g.episodes.map((e) => e.id)));
+  const firsts = groups.map((g) => g.first).filter(Boolean);
+  const lasts = groups.map((g) => g.last).filter(Boolean);
+  return {
+    roles,
+    episodes: ids.size,
+    shows: groups.length,
+    first: firsts.length ? Math.min(...firsts) : null,
+    last: lasts.length ? Math.max(...lasts) : null,
+  };
+}
+
+/** Page description when there's no biography: "Mercedes McCambridge: actor in 149 episodes of I Love a Mystery and CBS Radio Mystery Theater (1939–1982)." */
+export function personDescription(name, groups, totals) {
+  if (!groups.length) return `${name} in the Classic Radio Vault: old-time radio credits and biography.`;
+  const roles = totals.roles.map((r) => r.toLowerCase()).join(' and ');
+  const shows = groups.map((g) => g.title);
+  const showText = shows.length <= 2 ? shows.join(' and ') : `${shows.slice(0, 2).join(', ')} and ${shows.length - 2} more ${shows.length - 2 === 1 ? 'show' : 'shows'}`;
+  const eps = totals.episodes ? `${totals.episodes} ${totals.episodes === 1 ? 'episode' : 'episodes'} of ` : '';
+  const yrs = totals.first ? ` (${totals.first === totals.last ? totals.first : `${totals.first}–${totals.last}`})` : '';
+  return `${name}: ${roles} in ${eps}${showText}${yrs}. Old-time radio credits, characters and episodes.`;
+}
+
+const LINK_LABELS = { web_page: 'Web page', sound_clip: 'Sound clip', wikipedia: 'Wikipedia', imdb: 'IMDb' };
+
+/** Outside links worth showing (photo links are image sources, not pages). */
+export function outsideLinks(links) {
+  return (links || [])
+    .filter((l) => l.url && /^https?:\/\//.test(l.url) && l.source !== 'photo_link')
+    .map((l) => ({ url: l.url, label: LINK_LABELS[l.source] || l.source.replace(/_/g, ' '), host: new URL(l.url).hostname.replace(/^www\./, '') }));
+}
+
+/** First letter for the A–Z index (by sort name, "Morris, Chester" → "M"); '#' for anything else. */
+export function indexLetter(sortName) {
+  const c = String(sortName || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+}

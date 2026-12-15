@@ -53,6 +53,10 @@ const commands = {
     const showIndex = await buildShowIndex({ siteImages: images, assets });
     const showPages = await buildShowPages({ siteImages: images, assets });
     console.log(`shows    → shows/ and ${showPages.length} show pages (${showPages.filter((p) => p.noindex).length} kept out of search)`);
+    const { buildPeopleIndex, buildPersonPages } = await import('./build/people.js');
+    const peopleIndex = await buildPeopleIndex({ siteImages: images, assets });
+    const personPages = await buildPersonPages({ siteImages: images, assets });
+    console.log(`people   → people/ and ${personPages.length} person pages (${personPages.filter((p) => p.noindex).length} kept out of search)`);
     await writeRobots();
     await writeSitemap([
       { path: '/', images: [config.siteUrl + images.hero.src] },
@@ -60,6 +64,8 @@ const commands = {
       ...genrePages.filter((p) => !p.noindex),
       ...showIndex,
       ...showPages.filter((p) => !p.noindex),
+      ...peopleIndex,
+      ...personPages.filter((p) => !p.noindex),
     ]);
     console.log('seo      → robots.txt, sitemap.xml');
     console.log(`Done in ${((Date.now() - started) / 1000).toFixed(1)}s → ${config.paths.output}`);
@@ -76,6 +82,19 @@ const commands = {
     if (!only.length) await buildShowIndex({ siteImages: images, assets });
     const pages = await buildShowPages({ siteImages: images, assets, only: only.length ? only : null });
     console.log(`${pages.length} show pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
+  },
+
+  // npm run build:people [-- slug …]: rebuild person pages only (all, or the ones named).
+  async people() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildPeopleIndex, buildPersonPages } = await import('./build/people.js');
+    const only = process.argv.slice(3);
+    const images = await siteImages();
+    const assets = await assetUrls();
+    if (!only.length) await buildPeopleIndex({ siteImages: images, assets });
+    const pages = await buildPersonPages({ siteImages: images, assets, only: only.length ? only : null });
+    console.log(`${pages.length} person pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
   },
 
   async home() {
@@ -109,7 +128,7 @@ const commands = {
 
   async queue() { notYet('queue'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|shows [slug…]|images|serve|config|new-show|queue>');
+    console.log('Usage: crv-gen <build|home|shows [slug…]|people [slug…]|images|serve|config|new-show|queue>');
   },
 };
 

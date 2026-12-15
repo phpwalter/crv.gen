@@ -14,6 +14,7 @@
     "build": "node src/cli.js build",
     "build:home": "node src/cli.js home",
     "build:shows": "node src/cli.js shows",
+    "build:people": "node src/cli.js people",
     "build:queue": "node src/cli.js queue",
     "images": "node src/cli.js images",
     "config": "node src/cli.js config",
