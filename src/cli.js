@@ -89,7 +89,7 @@ const commands = {
     console.log(`${pages.length} show pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
   },
 
-  // npm run today: rebuild the featured show pages whose "Years Ago Today" changes daily.
+  // npm run today: rebuild the featured show pages that change daily ("Years Ago Today", featured serial).
   // Run it just after midnight (site time zone), e.g. from Windows Task Scheduler.
   async today() {
     const { assetUrls } = await import('./render/static.js');
@@ -100,9 +100,10 @@ const commands = {
     const { data } = await import('./data/index.js');
     const slugs = [];
     for (const card of await withShowCards(await (await data()).shows())) {
-      if ((await loadFeature(card))?.anniversary) slugs.push(card.slug);
+      const f = await loadFeature(card);
+      if (f?.anniversary || f?.daily) slugs.push(card.slug);
     }
-    if (!slugs.length) { console.log('No featured show pages with a daily anniversary.'); return; }
+    if (!slugs.length) { console.log('No featured show pages change daily.'); return; }
     const pages = await buildShowPages({ siteImages: await siteImages(), assets: await assetUrls(), only: slugs });
     console.log(`today    → ${slugs.join(', ')} (${pages.length} pages)`);
   },
