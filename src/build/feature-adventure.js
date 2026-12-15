@@ -54,6 +54,18 @@ export function serialsOf(card, episodes) {
   return serials;
 }
 
+/** The episode list has no synopses: take them from the full records (fetched once per show). */
+const synopsisCache = new Map();
+async function withSynopses(db, slug, episodes) {
+  if (!synopsisCache.has(slug)) {
+    const map = new Map();
+    for (const d of await db.showEpisodeDetails(slug)) map.set(d.episode_id ?? d.id, d.synopsis || '');
+    synopsisCache.set(slug, map);
+  }
+  const map = synopsisCache.get(slug);
+  return episodes.map((e) => ({ ...e, synopsis: e.synopsis || map.get(e.id) || '' }));
+}
+
 /** Day number in the site's time zone, for the daily rotation. */
 function dayNumber(now) {
   return Math.floor(Date.parse(`${localDate(config.home.timezone, now)}T00:00:00Z`) / 86400000);
@@ -73,8 +85,9 @@ async function people(db, card) {
 }
 
 /** Context for the adventure-layout show page. */
-export async function adventureContext({ feature, card, episodes, db, now }) {
+export async function adventureContext({ feature, card, episodes: list, db, now }) {
   const slug = card.slug;
+  const episodes = await withSynopses(db, slug, list);
   const serials = serialsOf(card, episodes);
   const { performers, crew } = await people(db, card);
   const writers = crew.reduce((n, g) => n + g.people.length, 0);
@@ -123,8 +136,9 @@ export async function adventureContext({ feature, card, episodes, db, now }) {
 }
 
 /** Stories, one page per serial, Cast and Writers. */
-export async function buildAdventurePages({ feature, card, show, episodes, db, siteImages, assets, now }) {
+export async function buildAdventurePages({ feature, card, show, episodes: list, db, siteImages, assets, now }) {
   const slug = card.slug;
+  const episodes = await withSynopses(db, slug, list);
   const sec = feature.sections || {};
   const serials = serialsOf(card, episodes);
   const serial = serialTitles(episodes);
