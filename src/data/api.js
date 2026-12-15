@@ -74,6 +74,12 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     showEpisodes: (slug) => once(`episodes:${slug}`, () => all(`/shows/${encodeURIComponent(slug)}/episodes?sort=number`)),
     // Every full episode record of a show (500 per call), for episode pages.
     showEpisodeDetails: (slug) => all(`/shows/${encodeURIComponent(slug)}/episodes?detail=full`, 500),
+    // A show's own browse categories (with counts), and every episode's categories.
+    showCategories: (slug) => once(`categories:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/categories`)).data),
+    showEpisodeCategories: (slug) => once(`episode-categories:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/episode-categories`)).data),
+    // Episodes first aired on a month and day ("01-14"), any year. Never cached: it is "today".
+    onThisDay: async (slug, monthDay) => (await get(`/shows/${encodeURIComponent(slug)}/on-this-day/${monthDay}`)).data,
+    episode: (id) => once(`episode:${id}`, async () => (await get(`/episodes/${id}`)).data),
     showPeople: (slug) => once(`people:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/people`)).data),
 
     // Every person (summary), and one person's full record.

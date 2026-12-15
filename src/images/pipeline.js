@@ -49,6 +49,28 @@ export async function responsive(src, relDir, base, widths, sizes) {
   };
 }
 
+/**
+ * Responsive set of one region of an image (e.g. the picture half of a banner whose
+ * other half is lettering): <relDir>/<base>-<width>.webp. The master is not changed.
+ */
+export async function croppedResponsive(src, region, relDir, base, widths, sizes) {
+  const usable = [...new Set(widths.map((w) => Math.min(w, region.width)))].sort((a, b) => a - b);
+  const entries = [];
+  for (const w of usable) {
+    const rel = path.join(relDir, `${base}-${w}.webp`);
+    await write(src, rel, (img) => img.extract(region).resize({ width: w }).webp({ quality: config.images.quality }));
+    entries.push({ url: toUrl(rel), w });
+  }
+  const largest = entries[entries.length - 1];
+  return {
+    src: largest.url,
+    srcset: entries.map((e) => `${e.url} ${e.w}w`).join(', '),
+    sizes,
+    width: largest.w,
+    height: Math.round((region.height * largest.w) / region.width),
+  };
+}
+
 /** One fixed-size WebP (no resizing), optionally cropped. Returns its URL. */
 export async function single(src, rel, extract) {
   await write(src, rel, (img) => (extract ? img.extract(extract) : img).webp({ quality: 88, alphaQuality: 95 }));

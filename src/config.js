@@ -50,6 +50,12 @@ export const config = Object.freeze({
     url: optional('CRV_API_URL', 'http://localhost:8081/v1').replace(/\/+$/, ''),
     key: optional('CRV_API_KEY', ''),
   }),
+  // The page player asks the API for an episode's stream with an audio-only key that is
+  // public by design (it sits in the page) and only accepted from the site's origin.
+  player: Object.freeze({
+    apiUrl: optional('CRV_PUBLIC_API_URL', optional('CRV_API_URL', 'http://localhost:8081/v1')).replace(/\/+$/, ''),
+    key: optional('CRV_SITE_AUDIO_KEY', ''),
+  }),
   paths: Object.freeze({
     fe: resolvePath('FE_PATH'),
     assetsMaster: resolvePath('ASSETS_MASTER_PATH'),

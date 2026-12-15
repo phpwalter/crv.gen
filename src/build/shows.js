@@ -10,6 +10,7 @@ import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
+import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -67,12 +68,14 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
       db.showDetail(card.slug), db.showEpisodes(card.slug), db.showPeople(card.slug),
     ]);
     if (!show) continue;
-    pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), siteImages, assets, now }));
+    const feature = await loadFeature(card);
+    pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), feature, siteImages, assets, now }));
+    if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }));
   }
   return pages;
 }
 
-async function buildShowPage({ card, show, episodes, people, genre, siteImages, assets, now }) {
+async function buildShowPage({ card, show, episodes, people, genre, feature = null, siteImages, assets, now }) {
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
   const span = yearRange(show.first_aired, show.last_aired);
@@ -134,7 +137,15 @@ async function buildShowPage({ card, show, episodes, people, genre, siteImages, 
     })),
     jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, description: metaDescription })],
   };
-  await renderPage('pages/show.njk', urlPath, context);
+  // A featured show (feature/feature.json in its art folder) gets its own page design;
+  // its episode list moves to /shows/<slug>/episodes/ and the category pages.
+  let template = 'pages/show.njk';
+  if (feature) {
+    context.feature = await featureContext({ feature, card, episodes, now });
+    context.page.bodyClass = `page-show page-feature theme-${context.feature.theme}`;
+    template = 'pages/show-feature.njk';
+  }
+  await renderPage(template, urlPath, context);
   return {
     path: urlPath,
     noindex: context.page.noindex,

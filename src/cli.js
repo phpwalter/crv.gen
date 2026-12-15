@@ -6,6 +6,7 @@
 //   images               regenerate published images from crv.assets
 //   serve                local preview server for the built site
 //   config               print the resolved configuration (password hidden)
+//   today                rebuild featured show pages (daily "Years Ago Today")
 //   new-show <genre> "Name" …  create crv.assets/shows/<genre>/<slug> folders
 
 const command = process.argv[2] ?? 'help';
@@ -88,6 +89,24 @@ const commands = {
     console.log(`${pages.length} show pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
   },
 
+  // npm run today: rebuild the featured show pages whose "Years Ago Today" changes daily.
+  // Run it just after midnight (site time zone), e.g. from Windows Task Scheduler.
+  async today() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildShowPages } = await import('./build/shows.js');
+    const { loadFeature } = await import('./build/feature.js');
+    const { withShowCards } = await import('./build/cards.js');
+    const { data } = await import('./data/index.js');
+    const slugs = [];
+    for (const card of await withShowCards(await (await data()).shows())) {
+      if ((await loadFeature(card))?.anniversary) slugs.push(card.slug);
+    }
+    if (!slugs.length) { console.log('No featured show pages with a daily anniversary.'); return; }
+    const pages = await buildShowPages({ siteImages: await siteImages(), assets: await assetUrls(), only: slugs });
+    console.log(`today    → ${slugs.join(', ')} (${pages.length} pages)`);
+  },
+
   // npm run build:people [-- slug …]: rebuild person pages only (all, or the ones named).
   async people() {
     const { assetUrls } = await import('./render/static.js');
@@ -142,7 +161,7 @@ const commands = {
 
   async queue() { notYet('queue'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
+    console.log('Usage: crv-gen <build|home|today|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
   },
 };
 
