@@ -1,6 +1,8 @@
 // Local preview server for the generated site (dev only). No dependencies.
 //   /                → OUTPUT_PATH (directory URLs serve index.html)
 //   AUDIO_URL_BASE/* → AUDIO_ROOT, with range requests so the player can seek
+//   API_URL_BASE/*   → crv.api (CRV_API_URL's server), so pages can call the API on their own origin,
+//                      as the production web server does
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -35,6 +37,21 @@ function send(res, file, req) {
   });
 }
 
+// Pass /api/<path> through to crv.api as <CRV_API_URL origin>/<path> (headers, body and status unchanged).
+function proxy(req, res, rest) {
+  const target = new URL(config.api.url);
+  const upstream = http.request({
+    hostname: target.hostname, port: target.port || 80, method: req.method,
+    path: '/' + rest + (new URL(req.url, 'http://x').search || ''),
+    headers: { ...req.headers, host: target.host },
+  }, (up) => { res.writeHead(up.statusCode, up.headers); up.pipe(res); });
+  upstream.on('error', () => {
+    res.writeHead(502, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: { status: 502, message: `crv.api is not reachable at ${target.origin}` } }));
+  });
+  req.pipe(upstream);
+}
+
 function notFound(res) {
   res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end('<!doctype html><title>Not found</title><p style="font-family:Georgia,serif;padding:2rem">Not built yet. <a href="/">Home</a></p>');
@@ -45,9 +62,11 @@ export function serve() {
   const outRoot = path.resolve(config.paths.output);
   const audioRoot = path.resolve(config.paths.audioRoot);
   const audioBase = config.urls.audio + '/';
+  const apiBase = config.urls.api + '/';
 
   http.createServer((req, res) => {
     const urlPath = new URL(req.url, 'http://x').pathname;
+    if (urlPath.startsWith(apiBase)) return proxy(req, res, urlPath.slice(apiBase.length));
     let file;
     if (urlPath.startsWith(audioBase)) {
       file = resolveInside(audioRoot, urlPath.slice(audioBase.length));
@@ -60,6 +79,6 @@ export function serve() {
     if (!file) return notFound(res);
     send(res, file, req);
   }).listen(port, () => {
-    console.log(`Serving ${outRoot} at http://localhost:${port}/  (audio: ${audioBase} → ${audioRoot})`);
+    console.log(`Serving ${outRoot} at http://localhost:${port}/  (audio: ${audioBase} → ${audioRoot}; api: ${apiBase} → ${new URL(config.api.url).origin}/)`);
   });
 }
