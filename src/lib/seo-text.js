@@ -21,7 +21,11 @@ export function fitDescription(text, max = DESCRIPTION_MAX) {
   return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:—–-]+$/, '') + '…';
 }
 
-/** First title that fits, from longest to shortest. */
+/** First title that fits, from longest to shortest; if none does, the last one cut at a word. */
 export function fitTitle(...candidates) {
-  return candidates.find((c) => c.length <= TITLE_MAX) ?? candidates[candidates.length - 1];
+  const fit = candidates.find((c) => c.length <= TITLE_MAX);
+  if (fit) return fit;
+  const last = candidates[candidates.length - 1];
+  const cut = last.slice(0, TITLE_MAX - 1);
+  return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:—–-]+$/, '') + '…';
 }
