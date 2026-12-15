@@ -56,3 +56,15 @@ test('non-serial episodes and one-part arcs are left alone', () => {
   assert.equal(s({ id: 2 }), null);
   assert.equal(s(null), null);
 });
+
+test('a run note on the serial name ("(Mutual, 1951)") still matches the episode title', () => {
+  const s = serialTitles([
+    ep(10, 433, 'Blood on the Cat', 'Blood on the Cat', 1, '1943-04-12'),
+    ep(11, 434, 'Blood on the Cat', 'Blood on the Cat', 2, '1943-04-13'),
+    ep(20, 1371, 'Blood on the Cat', 'Blood on the Cat (Mutual, 1951)', 1, '1951-09-24'),
+    ep(30, 1500, null, 'Blood on the Cat (Mutual, 1951)', 2, '1951-09-25'),
+  ]);
+  assert.equal(s({ id: 10 }), 'Blood on the Cat (1943), Part 1');
+  assert.equal(s({ id: 20 }), 'Blood on the Cat (1951), Part 1');
+  assert.equal(s({ id: 30 }), 'Blood on the Cat (1951), Part 2');
+});

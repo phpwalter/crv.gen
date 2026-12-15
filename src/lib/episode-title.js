@@ -11,7 +11,9 @@
 // Adventures by Morse's "The City of the Dead") keep them. Stored titles and URLs
 // never change; this is presentation only.
 
-const norm = (t) => String(t || '').trim().toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, ' ');
+// Serial names may carry a note on the run, "Blood on the Cat (Mutual, 1951)": compare without it.
+const bare = (t) => String(t || '').trim().replace(/\s*\([^()]*\)$/, '');
+const norm = (t) => bare(t).toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, ' ');
 const realTitle = (t) => (t && String(t).trim() && String(t).toLowerCase() !== 'unknown' ? String(t).trim() : null);
 const idOf = (e) => e.episode_id ?? e.id;
 
@@ -57,7 +59,7 @@ export function serialTitles(episodes) {
     for (const { e, part } of r.items) {
       const own = realTitle(e.title);
       if (own && norm(own) !== norm(r.title)) continue;      // its own chapter title says enough
-      labels.set(idOf(e), `${own || r.title}${year ? ` (${year})` : ''}, Part ${part}`);
+      labels.set(idOf(e), `${own || bare(r.title)}${year ? ` (${year})` : ''}, Part ${part}`);
     }
   }
   return (e) => (e ? labels.get(idOf(e)) ?? null : null);
