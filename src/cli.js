@@ -49,14 +49,33 @@ const commands = {
     const genreIndex = await buildGenreIndex({ siteImages: images, assets });
     const genrePages = await buildGenrePages({ siteImages: images, assets });
     console.log(`genres   → genre/ and ${genrePages.length} genre pages`);
+    const { buildShowIndex, buildShowPages } = await import('./build/shows.js');
+    const showIndex = await buildShowIndex({ siteImages: images, assets });
+    const showPages = await buildShowPages({ siteImages: images, assets });
+    console.log(`shows    → shows/ and ${showPages.length} show pages (${showPages.filter((p) => p.noindex).length} kept out of search)`);
     await writeRobots();
     await writeSitemap([
       { path: '/', images: [config.siteUrl + images.hero.src] },
       ...genreIndex,
       ...genrePages.filter((p) => !p.noindex),
+      ...showIndex,
+      ...showPages.filter((p) => !p.noindex),
     ]);
     console.log('seo      → robots.txt, sitemap.xml');
     console.log(`Done in ${((Date.now() - started) / 1000).toFixed(1)}s → ${config.paths.output}`);
+  },
+
+  // npm run shows -- [slug …]: rebuild show pages only (all, or the ones named).
+  async shows() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildShowIndex, buildShowPages } = await import('./build/shows.js');
+    const only = process.argv.slice(3);
+    const images = await siteImages();
+    const assets = await assetUrls();
+    if (!only.length) await buildShowIndex({ siteImages: images, assets });
+    const pages = await buildShowPages({ siteImages: images, assets, only: only.length ? only : null });
+    console.log(`${pages.length} show pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
   },
 
   async home() {
@@ -90,7 +109,7 @@ const commands = {
 
   async queue() { notYet('queue'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|images|serve|config|new-show|queue>');
+    console.log('Usage: crv-gen <build|home|shows [slug…]|images|serve|config|new-show|queue>');
   },
 };
 

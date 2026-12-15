@@ -7,31 +7,9 @@ import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { withShowCards, withGenreCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
+import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
 const MORE_GENRES = 4;
-
-function breadcrumbLd(items) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: items.map((it, i) => ({
-      '@type': 'ListItem', position: i + 1, name: it.label, ...(it.href ? { item: absolute(it.href) } : {}),
-    })),
-  };
-}
-
-function collectionLd({ name, description, url, items }) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name, description, url,
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: items.length,
-      itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, url: absolute(it.url), name: it.name })),
-    },
-  };
-}
 
 // "1930–1962" across a list of shows; '' when there are none.
 function yearSpan(shows) {

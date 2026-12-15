@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../src/lib/show-text.js';
+
+test('dates follow their precision', () => {
+  assert.equal(formatDate('1944-06-23'), 'June 23, 1944');
+  assert.equal(formatDate('1944-06-01', 'month'), 'June 1944');
+  assert.equal(formatDate('1944-01-01', 'year'), '1944');
+  assert.equal(formatDate(null), '');
+});
+
+test('year ranges', () => {
+  assert.equal(yearRange('1944-06-23', '1950-10-25'), '1944–1950');
+  assert.equal(yearRange('1952-01-01', '1952-12-01'), '1952');
+  assert.equal(yearRange('1982-01-01', null), '1982');
+  assert.equal(yearRange(null, null), '');
+});
+
+test('network run lines', () => {
+  assert.equal(
+    runLine({ network: 'National Broadcasting Company', start: '1944-06-23', start_precision: 'day', end: '1944-09-15', end_precision: 'day', air_days: ['fri'], frequency: 'weekly', runtime_minutes: 30 }),
+    'National Broadcasting Company · June 23 – September 15, 1944 · Fridays · 30 minutes',
+  );
+  assert.equal(
+    runLine({ network: 'Syndicated', start: '1945-04-11', start_precision: 'day', end: '1950-10-25', end_precision: 'day', air_days: null, frequency: null, runtime_minutes: 30 }),
+    'Syndicated · April 11, 1945 – October 25, 1950 · 30 minutes',
+  );
+  assert.equal(dateSpan('1947-01-01', 'year', '1947-06-01', 'month'), '1947 – June 1947');
+});
+
+test('cast groups: performers, then crew by role', () => {
+  const p = (name, code, performer, episodes) => ({ name, role: { code, name: code[0].toUpperCase() + code.slice(1), performer }, episodes });
+  const { performers, crew } = castGroups([p('A', 'actor', true, 9), p('W', 'writer', false, 5), p('B', 'narrator', true, 2), p('X', 'writer', false, 1), p('D', 'director', false, 3)]);
+  assert.deepEqual(performers.map((x) => x.name), ['A', 'B']);
+  assert.deepEqual(crew.map((g) => [g.role, g.people.map((x) => x.name)]), [['Writer', ['W', 'X']], ['Director', ['D']]]);
+});
+
+test('credit lines', () => {
+  assert.equal(creditLine({ episodes: 218, years: { first: 1945, last: 1949 } }), '218 episodes · 1945–1949');
+  assert.equal(creditLine({ episodes: 1, years: { first: 1944, last: 1944 } }), '1 episode · 1944');
+  assert.equal(creditLine({ episodes: 0, years: null }), '');
+});
+
+test('recording labels', () => {
+  assert.equal(recordingLabel('on hand'), 'In the collection');
+  assert.equal(recordingLabel('lost'), 'Lost');
+  assert.equal(recordingLabel('unknown'), '');
+});
+
+test('fallback description', () => {
+  assert.equal(
+    fallbackDescription({ title: 'Boston Blackie', first_aired: '1944-06-23', last_aired: '1950-10-25' }, 230),
+    'Boston Blackie (1944–1950): 230 episodes logged, cast, characters and broadcast history of the old-time radio show.',
+  );
+});
+
+test('long descriptions are split into paragraphs; initials and titles are not sentence ends', () => {
+  const text = 'One. Two by E. G. Marshall. Three with Dr. Weird. Four. Five. Six. Seven.'.repeat(1) + ' ' + 'x'.repeat(450);
+  const out = paragraphs(text, 3, 100);
+  assert.equal(out[0], 'One. Two by E. G. Marshall. Three with Dr. Weird.');
+  assert.equal(out[1], 'Four. Five. Six.');
+  assert.equal(paragraphs('Short text. Two.').length, 1);
+  assert.deepEqual(paragraphs('First.\n\nSecond.'), ['First.', 'Second.']);
+});
+
+test('character lists are capped', () => {
+  assert.equal(characterList(['Boston Blackie']), 'Boston Blackie');
+  assert.equal(characterList(['A', 'B', 'C', 'D', 'E']), 'A, B, C and 2 more');
+  assert.equal(characterList(null), '');
+});
