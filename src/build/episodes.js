@@ -9,11 +9,17 @@ import { breadcrumbLd } from '../seo/jsonld.js';
 import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { episodeArt } from '../images/episodes.js';
+import { serialTitles } from '../lib/episode-title.js';
 
 const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? t : null);
 
-/** "Episode 45" / "Episode 45: The Horse That Wasn't For Sale" style labels. */
-export function episodeLabel(e) {
+/**
+ * The name an episode goes by on the site: its title, "Title, Part N" for a serial
+ * part (see lib/episode-title.js), or "Episode 45" when it has no title.
+ */
+export function episodeLabel(e, serial = null) {
+  const part = serial ? serial(e) : null;
+  if (part) return part;
   const title = realTitle(e.title);
   if (title) return title;
   return e.episode_number != null ? `Episode ${e.episode_number}` : 'Untitled episode';
@@ -43,19 +49,20 @@ export async function buildEpisodePages({ siteImages, assets, now = new Date(), 
   for (const card of cards) {
     if (only && !only.includes(card.slug)) continue;
     const episodes = await db.showEpisodeDetails(card.slug);
+    const serial = serialTitles(episodes);
     episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
     for (const e of episodes) {
-      pages.push(await buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, assets, now }));
+      pages.push(await buildEpisodePage({ e, card, serial, personSlug, genreSlug, siteImages, assets, now }));
     }
   }
   return pages;
 }
 
-async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, assets, now }) {
+async function buildEpisodePage({ e, card, serial, personSlug, genreSlug, siteImages, assets, now }) {
   const show = card;
   const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
   const urlPath = episodePath(show.slug, ref(e));
-  const label = episodeLabel(e);
+  const label = episodeLabel(e, serial);
   const art = await episodeArt({ showSlug: show.slug, genreSlug: show.genre, pagePath: urlPath, images: e.images });
   const aired = formatDate(e.released, e.released_precision || 'day');
   const year = e.released ? String(e.released).slice(0, 4) : '';
@@ -67,7 +74,7 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
     characters: (c.characters || []).map((ch) => ch.name).filter(Boolean),
   }));
   const crew = (e.crew || []).map(person);
-  const remake = (x) => x && ({ label: episodeLabel(x), number: x.episode_number, date: formatDate(x.released, 'day'), href: episodePath(show.slug, ref(x)) });
+  const remake = (x) => x && ({ label: episodeLabel(x, serial), number: x.episode_number, date: formatDate(x.released, 'day'), href: episodePath(show.slug, ref(x)) });
 
   const facts = [
     e.episode_number != null && { label: 'Episode', value: `No. ${e.episode_number}` },
@@ -94,7 +101,7 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
     ...baseContext({ section: 'shows', images: siteImages, assets, now }),
     page: {
       title: fitTitle(
-        `${label} — ${show.title}${year ? ` (${year})` : ''} | ${config.siteName}`,
+        `${label} — ${show.title}${year && !label.includes(`(${year})`) ? ` (${year})` : ''} | ${config.siteName}`,
         `${label} — ${show.title} | ${config.siteName}`,
         `${label} — ${show.title}`,
         label,
@@ -129,8 +136,8 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
       recordings: (e.recordings || []).length,
       onHand: (e.recordings || []).some((r) => r.on_hand),
       sources: (e.sources || []).filter((s) => s.source || s.url),
-      prev: e._prev ? { label: episodeLabel(e._prev), number: realTitle(e._prev.title) ? e._prev.episode_number : null, href: episodePath(show.slug, ref(e._prev)) } : null,
-      next: e._next ? { label: episodeLabel(e._next), number: realTitle(e._next.title) ? e._next.episode_number : null, href: episodePath(show.slug, ref(e._next)) } : null,
+      prev: e._prev ? { label: episodeLabel(e._prev, serial), number: realTitle(e._prev.title) ? e._prev.episode_number : null, href: episodePath(show.slug, ref(e._prev)) } : null,
+      next: e._next ? { label: episodeLabel(e._next, serial), number: realTitle(e._next.title) ? e._next.episode_number : null, href: episodePath(show.slug, ref(e._next)) } : null,
     },
     jsonld: [breadcrumbLd(crumbs), episodeLd({ e, show, urlPath, label, cast, crew, description, art })],
   };
