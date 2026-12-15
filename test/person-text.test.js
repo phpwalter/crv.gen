@@ -61,6 +61,7 @@ test('serial parts fold into one row', () => {
     ep(172, 'Eight Kinds of Murder', '1941-05-13', ['Ann', 'Sarin']),
     ep(173, null, '1941-05-19'), ep(174, null, '1941-05-26'),
   ]);
+  assert.deepEqual(rows[0].ref, { number: 166, title: 'Yolo County', id: undefined }, 'a folded row links to its first part');
   assert.deepEqual(rows.map((r) => [r.title, r.parts, r.number, r.date]), [
     ['Yolo County', 3, '166–168', 'September 6–8, 1939'],
     ['Eight Kinds of Murder', 2, '171–172', 'May 12–13, 1941'],

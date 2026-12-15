@@ -6,6 +6,7 @@ import { renderPage } from '../render/env.js';
 import { portraitLarge } from '../images/people.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
+import { episodePath } from '../lib/episode-url.js';
 import { paragraphs } from '../lib/show-text.js';
 import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
@@ -67,7 +68,11 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
   const slug = person.slug;
   const urlPath = `/people/${slug}/`;
   const name = person.full_name;
-  const groups = creditsByShow(person).map((g) => ({ ...g, line: showCreditLine(g) }));
+  const groups = creditsByShow(person).map((g) => ({
+    ...g,
+    line: showCreditLine(g),
+    rows: g.rows.map((r) => ({ ...r, href: episodePath(g.slug, r.ref) })),
+  }));
   const totals = creditTotals(groups);
   const portrait = await portraitLarge({ slug, folder: person.folder_name, portrait: person.portrait?.may_publish === false ? null : person.portrait?.file_name });
   const years = lifeYears(person.born, person.died);

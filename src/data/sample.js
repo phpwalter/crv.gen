@@ -62,6 +62,7 @@ export default {
   async showDetail(slug) { return sampleDetail(slug); },
   async showEpisodes() { return []; },
   async showPeople() { return []; },
+  async showEpisodeDetails() { return []; },
   async people() { return []; },
   async personDetail() { return null; },
   async stats() { return { showCount: 214, episodeCount: 5370, firstDecade: 1930, lastDecade: 1950 }; },

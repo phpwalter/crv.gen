@@ -53,6 +53,9 @@ const commands = {
     const showIndex = await buildShowIndex({ siteImages: images, assets });
     const showPages = await buildShowPages({ siteImages: images, assets });
     console.log(`shows    → shows/ and ${showPages.length} show pages (${showPages.filter((p) => p.noindex).length} kept out of search)`);
+    const { buildEpisodePages } = await import('./build/episodes.js');
+    const episodePages = await buildEpisodePages({ siteImages: images, assets });
+    console.log(`episodes → ${episodePages.length} episode pages (${episodePages.filter((p) => p.noindex).length} kept out of search)`);
     const { buildPeopleIndex, buildPersonPages } = await import('./build/people.js');
     const peopleIndex = await buildPeopleIndex({ siteImages: images, assets });
     const personPages = await buildPersonPages({ siteImages: images, assets });
@@ -66,6 +69,7 @@ const commands = {
       ...showPages.filter((p) => !p.noindex),
       ...peopleIndex,
       ...personPages.filter((p) => !p.noindex),
+      ...episodePages.filter((p) => !p.noindex),
     ]);
     console.log('seo      → robots.txt, sitemap.xml');
     console.log(`Done in ${((Date.now() - started) / 1000).toFixed(1)}s → ${config.paths.output}`);
@@ -95,6 +99,16 @@ const commands = {
     if (!only.length) await buildPeopleIndex({ siteImages: images, assets });
     const pages = await buildPersonPages({ siteImages: images, assets, only: only.length ? only : null });
     console.log(`${pages.length} person pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
+  },
+
+  // npm run build:episodes [-- show-slug …]: rebuild episode pages only (all shows, or the ones named).
+  async episodes() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildEpisodePages } = await import('./build/episodes.js');
+    const only = process.argv.slice(3);
+    const pages = await buildEpisodePages({ siteImages: await siteImages(), assets: await assetUrls(), only: only.length ? only : null });
+    console.log(`${pages.length} episode pages rebuilt`);
   },
 
   async home() {
@@ -128,7 +142,7 @@ const commands = {
 
   async queue() { notYet('queue'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|shows [slug…]|people [slug…]|images|serve|config|new-show|queue>');
+    console.log('Usage: crv-gen <build|home|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
   },
 };
 

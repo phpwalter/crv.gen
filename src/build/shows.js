@@ -8,11 +8,11 @@ import { withShowCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../lib/show-text.js';
-import { episodeSlug } from '../lib/slug.js';
+import { episodePath } from '../lib/episode-url.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
-export const LINKED = Object.freeze({ people: true, episodes: false });
+export const LINKED = Object.freeze({ people: true, episodes: true });
 
 // Cast entries shown with a portrait and their characters; the rest are listed by name.
 const FEATURED_CAST = 24;
@@ -125,7 +125,7 @@ async function buildShowPage({ card, show, episodes, people, genre, siteImages, 
     episodes: episodes.map((e) => ({
       ...e,
       title: e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null,
-      href: LINKED.episodes ? `${urlPath}episodes/${episodeSlug(e.episode_number, e.title || '')}/` : null,
+      href: LINKED.episodes ? episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) : null,
       date: formatDate(e.released, e.released_precision),
       status: recordingLabel(e.recording_status),
     })),

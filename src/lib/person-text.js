@@ -88,12 +88,14 @@ export function foldSerials(episodes) {
     rows.push({ ...e, items: [e] });
   }
   return rows.map((r) => {
-    if (r.items.length === 1) return { ...r, parts: 1, items: undefined };
     const first = r.items[0];
+    const ref = { number: first.number, title: first.title, id: first.id };   // links go to the first part
+    if (r.items.length === 1) return { ...r, parts: 1, items: undefined, ref };
     const last = r.items[r.items.length - 1];
     return {
       ...r,
       items: undefined,
+      ref,
       parts: r.items.length,
       number: first.number && last.number ? `${first.number}–${last.number}` : (first.number || ''),
       date: first.sortDate && last.sortDate && first.date !== last.date

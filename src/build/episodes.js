@@ -1,0 +1,156 @@
+// Episode pages: /shows/<show>/episodes/<nnn>-<title>/ for every episode of every show.
+import { config } from '../config.js';
+import { data } from '../data/index.js';
+import { baseContext, absolute } from '../render/context.js';
+import { renderPage } from '../render/env.js';
+import { withShowCards } from './cards.js';
+import { fitDescription, fitTitle } from '../lib/seo-text.js';
+import { breadcrumbLd } from '../seo/jsonld.js';
+import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
+import { episodePath } from '../lib/episode-url.js';
+
+const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? t : null);
+
+/** "Episode 45" / "Episode 45: The Horse That Wasn't For Sale" style labels. */
+export function episodeLabel(e) {
+  const title = realTitle(e.title);
+  if (title) return title;
+  return e.episode_number != null ? `Episode ${e.episode_number}` : 'Untitled episode';
+}
+
+/** Broadcast rows: "February 24, 1974 · Columbia Broadcasting System · original". */
+export function airingRows(airings) {
+  return (airings || []).map((a) => ({
+    date: formatDate(a.date, 'day'),
+    time: a.time ? `${String(a.time).slice(0, 5)}${a.time_zone ? ` ${a.time_zone}` : ''}` : '',
+    network: a.network || '',
+    station: a.station || '',
+    type: a.type || '',
+    feed: a.feed && a.feed !== 'unspecified' ? a.feed : '',
+    asAired: a.title_as_aired || '',
+    notes: a.notes || '',
+  }));
+}
+
+export async function buildEpisodePages({ siteImages, assets, now = new Date(), only = null }) {
+  const db = await data();
+  const [cards, people, genres] = [await withShowCards(await db.shows()), await db.people(), await db.genres()];
+  const personSlug = new Map(people.map((p) => [p.id, p.slug]));
+  const genreSlug = new Map(genres.map((g) => [g.name.toLowerCase(), g.slug]));
+  const pages = [];
+
+  for (const card of cards) {
+    if (only && !only.includes(card.slug)) continue;
+    const episodes = await db.showEpisodeDetails(card.slug);
+    episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
+    for (const e of episodes) {
+      pages.push(await buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, assets, now }));
+    }
+  }
+  return pages;
+}
+
+async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, assets, now }) {
+  const show = card;
+  const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
+  const urlPath = episodePath(show.slug, ref(e));
+  const label = episodeLabel(e);
+  const aired = formatDate(e.released, e.released_precision || 'day');
+  const year = e.released ? String(e.released).slice(0, 4) : '';
+  const synopsis = paragraphs(e.synopsis || '');
+  const person = (p) => ({ ...p, slug: personSlug.get(p.person_id) || null });
+
+  const cast = (e.cast || []).map((c) => ({
+    ...person(c),
+    characters: (c.characters || []).map((ch) => ch.name).filter(Boolean),
+  }));
+  const crew = (e.crew || []).map(person);
+  const remake = (x) => x && ({ label: episodeLabel(x), number: x.episode_number, date: formatDate(x.released, 'day'), href: episodePath(show.slug, ref(x)) });
+
+  const facts = [
+    e.episode_number != null && { label: 'Episode', value: `No. ${e.episode_number}` },
+    aired && { label: 'First aired', value: aired },
+    e.runtime_minutes && { label: 'Running time', value: `${e.runtime_minutes} minutes` },
+    e.kind && e.kind !== 'Regular' && { label: 'Kind', value: e.kind },
+    recordingLabel(e.recording_status) && { label: 'Recording', value: recordingLabel(e.recording_status) },
+  ].filter(Boolean);
+
+  const crumbs = [
+    { label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' },
+    { label: show.title, href: `/shows/${show.slug}/` }, { label },
+  ];
+  const fallback = [
+    `${label}: ${e.episode_number != null ? `episode ${e.episode_number} of ` : ''}${show.title}`,
+    aired ? `, first aired ${aired}` : '',
+    cast.length ? `. With ${cast.slice(0, 3).map((c) => c.name).join(', ')}` : '',
+    '.',
+  ].join('');
+  const description = fitDescription(e.synopsis || fallback);
+  const thin = !e.synopsis && !cast.length && !crew.length;
+
+  const context = {
+    ...baseContext({ section: 'shows', images: siteImages, assets, now }),
+    page: {
+      title: fitTitle(
+        `${label} — ${show.title}${year ? ` (${year})` : ''} | ${config.siteName}`,
+        `${label} — ${show.title} | ${config.siteName}`,
+        `${label} — ${show.title}`,
+        label,
+      ),
+      description,
+      canonical: absolute(urlPath),
+      ogImage: absolute(show.img ? show.img.src : siteImages.heroOg),
+      noindex: thin,
+      bodyClass: 'page-episode',
+    },
+    breadcrumb: crumbs,
+    show: { slug: show.slug, title: show.title, img: show.img, alt: show.alt },
+    episode: {
+      label,
+      untitled: !realTitle(e.title),
+      number: e.episode_number,
+      aired,
+      facts,
+      synopsis,
+      arc: e.arc ? { title: e.arc.title, part: e.arc.part, of: e.arc.parts_planned } : null,
+      alternateTitles: (e.alternate_titles || []).map((t) => t.title).filter(Boolean),
+      genres: (e.genres || []).map((g) => ({ name: g, slug: genreSlug.get(String(g).toLowerCase()) || null })),
+      adaptations: (e.adaptations || []).map((a) => ({
+        title: a.source_title, authors: a.authors, type: a.work_type, year: a.published_year, relation: a.relation || 'adapted',
+      })),
+      remakeOf: remake(e.remake_of),
+      remakes: (e.remakes || []).map(remake),
+      cast,
+      crew,
+      airings: airingRows(e.airings),
+      recordings: (e.recordings || []).length,
+      onHand: (e.recordings || []).some((r) => r.on_hand),
+      sources: (e.sources || []).filter((s) => s.source || s.url),
+      prev: e._prev ? { label: episodeLabel(e._prev), number: e._prev.episode_number, href: episodePath(show.slug, ref(e._prev)) } : null,
+      next: e._next ? { label: episodeLabel(e._next), number: e._next.episode_number, href: episodePath(show.slug, ref(e._next)) } : null,
+    },
+    jsonld: [breadcrumbLd(crumbs), episodeLd({ e, show, urlPath, label, cast, crew, description })],
+  };
+  await renderPage('pages/episode.njk', urlPath, context);
+  return { path: urlPath, noindex: thin, images: [] };
+}
+
+function episodeLd({ e, show, urlPath, label, cast, crew, description }) {
+  const who = (p) => ({ '@type': 'Person', name: p.name, ...(p.slug ? { url: absolute(`/people/${p.slug}/`) } : {}) });
+  const byRole = (re) => crew.filter((c) => re.test(c.role)).map(who);
+  const writers = byRole(/writer|adapt|author/i);
+  const directors = byRole(/director/i);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'RadioEpisode',
+    name: label,
+    url: absolute(urlPath),
+    description,
+    ...(e.episode_number != null ? { episodeNumber: e.episode_number } : {}),
+    ...(e.released ? { datePublished: String(e.released).slice(0, e.released_precision === 'year' ? 4 : e.released_precision === 'month' ? 7 : 10) } : {}),
+    partOfSeries: { '@type': 'RadioSeries', name: show.title, url: absolute(`/shows/${show.slug}/`) },
+    ...(cast.length ? { actor: cast.map(who) } : {}),
+    ...(writers.length ? { author: writers } : {}),
+    ...(directors.length ? { director: directors } : {}),
+  };
+}

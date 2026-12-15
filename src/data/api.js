@@ -32,12 +32,12 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
   }
 
   // Every page of a list endpoint (follows meta.next_offset).
-  async function all(path) {
+  async function all(path, pageSize = 1000) {
     const sep = path.includes('?') ? '&' : '?';
     const items = [];
     let offset = 0;
     while (offset !== null) {
-      const body = await get(`${path}${sep}limit=1000&offset=${offset}`);
+      const body = await get(`${path}${sep}limit=${pageSize}&offset=${offset}`);
       items.push(...body.data);
       offset = body.meta?.next_offset ?? null;
     }
@@ -72,6 +72,8 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     // One show: full record, every episode (paged by the API), cast and crew.
     showDetail: (slug) => once(`show:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}`)).data),
     showEpisodes: (slug) => once(`episodes:${slug}`, () => all(`/shows/${encodeURIComponent(slug)}/episodes?sort=number`)),
+    // Every full episode record of a show (500 per call), for episode pages.
+    showEpisodeDetails: (slug) => all(`/shows/${encodeURIComponent(slug)}/episodes?detail=full`, 500),
     showPeople: (slug) => once(`people:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/people`)).data),
 
     // Every person (summary), and one person's full record.
