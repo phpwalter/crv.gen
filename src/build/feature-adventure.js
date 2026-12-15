@@ -23,11 +23,18 @@ import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
 const SECTIONS = ['stories', 'cast', 'writers'];
 const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? String(t) : null);
-const firstSentence = (text) => {
+// Titles and initials that end in a period without ending the sentence ("Dr. Hans Gunther").
+const ABBREV = /(?:^|\s)(?:Dr|Mr|Mrs|Ms|Prof|Capt|Col|Gen|Lt|Sgt|St|Jr|Sr|Mt|No|vs|etc|[A-Z])\.$/;
+export function firstSentence(text) {
   const t = String(text || '').trim();
-  const m = t.match(/^.+?[.!?](?=\s|$)/);
-  return m ? m[0] : t;
-};
+  const re = /[.!?](?=\s|$)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const upto = t.slice(0, m.index + 1);
+    if (!ABBREV.test(upto)) return upto;
+  }
+  return t;
+}
 const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /** The show's serials in broadcast order, each with its parts (episodes sorted by part). */
