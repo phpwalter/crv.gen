@@ -126,8 +126,8 @@ async function buildEpisodePage({ e, card, personSlug, genreSlug, siteImages, as
       recordings: (e.recordings || []).length,
       onHand: (e.recordings || []).some((r) => r.on_hand),
       sources: (e.sources || []).filter((s) => s.source || s.url),
-      prev: e._prev ? { label: episodeLabel(e._prev), number: e._prev.episode_number, href: episodePath(show.slug, ref(e._prev)) } : null,
-      next: e._next ? { label: episodeLabel(e._next), number: e._next.episode_number, href: episodePath(show.slug, ref(e._next)) } : null,
+      prev: e._prev ? { label: episodeLabel(e._prev), number: realTitle(e._prev.title) ? e._prev.episode_number : null, href: episodePath(show.slug, ref(e._prev)) } : null,
+      next: e._next ? { label: episodeLabel(e._next), number: realTitle(e._next.title) ? e._next.episode_number : null, href: episodePath(show.slug, ref(e._next)) } : null,
     },
     jsonld: [breadcrumbLd(crumbs), episodeLd({ e, show, urlPath, label, cast, crew, description })],
   };
