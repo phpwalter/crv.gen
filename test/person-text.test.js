@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, foldSerials } from '../src/lib/person-text.js';
+import { plainText, safeInlineHtml, lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, foldSerials } from '../src/lib/person-text.js';
 
 test('life years and line', () => {
   assert.equal(lifeYears('1916-03-16', '2004-03-02'), '1916–2004');
@@ -67,4 +67,11 @@ test('serial parts fold into one row', () => {
     [null, 1, 173, '1941-05-19'],
     [null, 1, 174, '1941-05-26'],
   ]);
+});
+
+test('biography HTML: plain for descriptions, only emphasis kept for display', () => {
+  const bio = 'Starred in X-1 (like <em>A Logic Named Joe</em>).<br>See <a href="javascript:alert(1)">this</a> & <script>x</script><P>Next.';
+  assert.equal(plainText(bio), 'Starred in X-1 (like A Logic Named Joe).\n\nSee this & x\n\nNext.');
+  assert.equal(safeInlineHtml(bio), 'Starred in X-1 (like <em>A Logic Named Joe</em>).\n\nSee this &amp; x\n\nNext.');
+  assert.equal(safeInlineHtml('<i>a</i> <b onclick="x">b</b> 1 < 2'), '<em>a</em> <strong>b</strong> 1 &lt; 2');
 });

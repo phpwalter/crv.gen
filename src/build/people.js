@@ -7,7 +7,7 @@ import { portraitLarge } from '../images/people.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { paragraphs } from '../lib/show-text.js';
-import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter } from '../lib/person-text.js';
+import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
 const CONCURRENCY = 8;
 
@@ -71,10 +71,11 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
   const totals = creditTotals(groups);
   const portrait = await portraitLarge({ slug, folder: person.folder_name, portrait: person.portrait?.may_publish === false ? null : person.portrait?.file_name });
   const years = lifeYears(person.born, person.died);
-  const bio = paragraphs(person.bio || '');
+  const bioText = plainText(person.bio);
+  const bio = paragraphs(safeInlineHtml(person.bio));     // HTML-safe; only <em>/<strong> survive
   const works = person.source_works || [];
   const thin = !groups.length && !bio.length && !works.length;
-  const description = fitDescription(person.bio && person.bio.length > 80 ? person.bio : personDescription(name, groups, totals));
+  const description = fitDescription(bioText.length > 80 ? bioText : personDescription(name, groups, totals));
 
   const facts = [
     totals.roles.length && { label: totals.roles.length === 1 ? 'Role' : 'Roles', value: totals.roles.join(', ') },

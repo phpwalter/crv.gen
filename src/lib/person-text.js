@@ -150,3 +150,31 @@ export function indexLetter(sortName) {
   const c = String(sortName || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().charAt(0).toUpperCase();
   return /[A-Z]/.test(c) ? c : '#';
 }
+
+// ---- Biographies may hold a little HTML (<em>, <br>, <p>, <a>) ----
+
+const KEEP = { em: 'em', i: 'em', strong: 'strong', b: 'strong' };
+const escapeHtml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const decodeEntities = (t) => t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+
+/** Plain text: tags removed, <br>/<p> as paragraph breaks. For meta descriptions and JSON-LD. */
+export function plainText(html) {
+  return decodeEntities(String(html || '')
+    .replace(/<\s*br\s*\/?>/gi, '\n\n').replace(/<\/?\s*p\b[^>]*>/gi, '\n\n')
+    .replace(/<[^>]*>/g, ''))
+    .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Safe HTML for display: everything escaped except emphasis (<em>, <i>, <strong>, <b>);
+ * links keep their text. Returns the text as one string with \n\n between paragraphs.
+ */
+export function safeInlineHtml(html) {
+  const marked = String(html || '')
+    .replace(/<\s*br\s*\/?>/gi, '\n\n').replace(/<\/?\s*p\b[^>]*>/gi, '\n\n')
+    .replace(/<\s*(\/?)\s*(em|i|strong|b)\b[^>]*>/gi, (_, close, tag) => `\u0001${close}${KEEP[tag.toLowerCase()]}\u0002`)
+    .replace(/<[^>]*>/g, '');
+  return escapeHtml(decodeEntities(marked))
+    .replace(/\u0001(\/?)(em|strong)\u0002/g, '<$1$2>')
+    .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
