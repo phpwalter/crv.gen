@@ -7,11 +7,11 @@ import { portraitThumb } from '../images/people.js';
 import { withShowCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
-import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../lib/show-text.js';
+import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
-import { adventureContext, buildAdventurePages } from './feature-adventure.js';
+import { adventureContext, buildAdventurePages, characterPagesByName } from './feature-adventure.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -70,21 +70,23 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
     ]);
     if (!show) continue;
     const feature = await loadFeature(card);
-    pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), feature, siteImages, assets, now }));
+    pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now }));
     if (feature?.layout === 'adventure') pages.push(...await buildAdventurePages({ feature, card, show, episodes, db, siteImages, assets, now }));
     else if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }));
   }
   return pages;
 }
 
-async function buildShowPage({ card, show, episodes, people, genre, feature = null, siteImages, assets, now }) {
+async function buildShowPage({ card, show, episodes, people, genre, feature = null, db = null, siteImages, assets, now }) {
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
   const span = yearRange(show.first_aired, show.last_aired);
   const { performers, crew } = castGroups(people);
   const featured = [];
-  for (const p of performers.slice(0, FEATURED_CAST)) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), as: characterList(p.characters) });
-  const moreCast = performers.slice(FEATURED_CAST).map((p) => ({ ...p, line: creditLine(p), as: characterList(p.characters, 2) }));
+  // Character names link to the character's own page, for shows that have them.
+  const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
+  for (const p of performers.slice(0, FEATURED_CAST)) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 3, pages) });
+  const moreCast = performers.slice(FEATURED_CAST).map((p) => ({ ...p, line: creditLine(p), ...castCharacters(p.characters, 2, pages) }));
   const c = show.completeness || {};
   const description = show.description || '';
 

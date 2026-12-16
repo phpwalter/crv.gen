@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../src/lib/show-text.js';
+import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList, castCharacters } from '../src/lib/show-text.js';
 
 test('dates follow their precision', () => {
   assert.equal(formatDate('1944-06-23'), 'June 23, 1944');
@@ -68,4 +68,14 @@ test('character lists are capped', () => {
   assert.equal(characterList(['Boston Blackie']), 'Boston Blackie');
   assert.equal(characterList(['A', 'B', 'C', 'D', 'E']), 'A, B, C and 2 more');
   assert.equal(characterList(null), '');
+});
+
+test('castCharacters links names that have a page and counts the rest', () => {
+  const pages = new Map([['Captain Bart Friday', '/shows/abm/characters/captain-bart-friday/']]);
+  assert.deepEqual(castCharacters(['Captain Bart Friday', 'Ernie Morton'], 3, pages), {
+    as: [{ name: 'Captain Bart Friday', href: '/shows/abm/characters/captain-bart-friday/' }, { name: 'Ernie Morton', href: null }],
+    asMore: 0,
+  });
+  assert.equal(castCharacters(['A', 'B', 'C', 'D'], 2).asMore, 2);
+  assert.deepEqual(castCharacters(null), { as: [], asMore: 0 });
 });

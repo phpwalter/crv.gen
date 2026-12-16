@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { firstSentence, serialsOf } from '../src/build/feature-adventure.js';
+import { firstSentence, serialsOf, characterIndexFrom, characterLinker } from '../src/build/feature-adventure.js';
 
 test('first sentence skips titles and initials', () => {
   assert.equal(firstSentence('Aboard the steamship Westphalia, archaeologist Dr. Hans Gunther vanishes. Then more.'),
@@ -20,4 +20,27 @@ test('serials group parts in order and link to their pages', () => {
   assert.deepEqual(s[1].parts.map((p) => p.arc_part), [1, 2]);
   assert.equal(s[1].teaser, 'A coffin.');
   assert.equal(s[1].count, '2 parts');
+});
+
+test('character index counts each actor, and appearances with no one credited', () => {
+  const ch = (played, appearance = 'appears') => ({ character_id: 98, character_name: 'Captain Bart Friday', appearance, played_by: played });
+  const ellis = [{ person_id: 1, name: 'David Ellis' }];
+  const lewis = [{ person_id: 2, name: 'Elliott Lewis' }];
+  const records = new Map([
+    [1, { episode_number: 1, title: 'One', characters: [ch(ellis)] }],
+    [2, { episode_number: 2, title: 'Two', characters: [ch(ellis)] }],
+    [3, { episode_number: 3, title: 'Three', characters: [ch(lewis)] }],
+    [4, { episode_number: 4, title: 'Four', characters: [ch(null)] }],
+    [5, { episode_number: 5, title: 'Five', characters: [ch(null, 'mentioned')] }],
+  ]);
+  const [friday] = characterIndexFrom({ records, card: { slug: 'abm' }, show: {}, serials: [], people: [] });
+  assert.equal(friday.count, 5);
+  assert.deepEqual(friday.playedBy.map((p) => [p.name, p.count]), [['David Ellis', 2], ['Elliott Lewis', 1]]);
+  assert.equal(friday.uncredited, 1);   // the mentioned-only episode is not counted
+  assert.equal(friday.mentioned, 1);
+
+  const link = characterLinker({ card: { slug: 'abm' }, feature: { layout: 'adventure', sections: { characters: {} } }, chars: [friday, { id: 7, slug: 'ernie', anchor: 'c7' }], main: new Set([98]) });
+  assert.equal(link(98, { pageOnly: true }), '/shows/abm/characters/captain-bart-friday/');
+  assert.equal(link(7), '/shows/abm/characters/#c7');
+  assert.equal(link(7, { pageOnly: true }), null);
 });
