@@ -37,6 +37,7 @@ test('character index counts each actor, and appearances with no one credited', 
   assert.equal(friday.count, 5);
   assert.deepEqual(friday.playedBy.map((p) => [p.name, p.count]), [['David Ellis', 2], ['Elliott Lewis', 1]]);
   assert.equal(friday.uncredited, 1);   // the mentioned-only episode is not counted
+  assert.equal(friday.mentioned, 1);
 
   const link = characterLinker({ card: { slug: 'abm' }, feature: { layout: 'adventure', sections: { characters: {} } }, chars: [friday, { id: 7, slug: 'ernie', anchor: 'c7' }], main: new Set([98]) });
   assert.equal(link(98, { pageOnly: true }), '/shows/abm/characters/captain-bart-friday/');

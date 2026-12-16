@@ -138,6 +138,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
         serials: bySerial, loose, episodes: eps,
         playedBy: [...x.playedBy.values()].sort((a, b) => b.count - a.count),
         uncredited: x.uncredited,
+        mentioned: eps.filter((e) => e.mentioned).length,   // named, but not heard
       };
     })
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
