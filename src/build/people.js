@@ -117,7 +117,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       ),
       description,
       canonical: absolute(urlPath),
-      ogImage: absolute(portrait ? portrait.src : siteImages.heroOg),
+      ogImage: absolute(portrait && !portrait.placeholder ? portrait.src : siteImages.heroOg),   // never the placeholder
       ogType: 'profile',
       noindex: thin,
       bodyClass: 'page-person',
@@ -136,10 +136,10 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       sources: (person.sources || []).filter((s) => s.source || s.url),
     },
     groups,
-    jsonld: [breadcrumbLd(crumbs), personLd({ person, urlPath, portrait, totals, description })],
+    jsonld: [breadcrumbLd(crumbs), personLd({ person, urlPath, portrait: portrait?.placeholder ? null : portrait, totals, description })],
   };
   await renderPage('pages/person.njk', urlPath, context);
-  return { path: urlPath, noindex: thin, images: portrait ? [absolute(portrait.src)] : [] };
+  return { path: urlPath, noindex: thin, images: portrait && !portrait.placeholder ? [absolute(portrait.src)] : [] };
 }
 
 function personLd({ person, urlPath, portrait, totals, description }) {
