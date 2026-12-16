@@ -12,6 +12,7 @@ import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
 import { adventureContext, buildAdventurePages, characterPagesByName } from './feature-adventure.js';
+import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -139,6 +140,10 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
       date: formatDate(e.released, e.released_precision),
       status: recordingLabel(e.recording_status),
     })),
+    // Shows with serials list episodes by serial (the Adventures by Morse layout); others keep the table.
+    serialGroups: LINKED.episodes && hasSerials(episodes)
+      ? episodeGroups(episodes, { hrefOf: (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) })
+      : null,
     jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, description: metaDescription })],
   };
   // A featured show (feature/feature.json in its art folder) gets its own page design;

@@ -19,6 +19,7 @@ import { serialTitles } from '../lib/episode-title.js';
 import { localDate } from '../lib/daily-pick.js';
 import { slugify } from '../lib/slug.js';
 import { castGroups, creditLine, characterList } from '../lib/show-text.js';
+import { episodeGroups as groupEpisodes } from '../lib/episode-groups.js';
 import { isNamedCharacter } from '../lib/characters.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
@@ -282,23 +283,9 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
     });
   }
 
-  // Every episode, grouped under its serial (episodes outside a serial go last).
-  const inSerial = new Set(serials.flatMap((x) => x.parts.map((e) => e.id)));
-  const loose = episodes.filter((e) => !inSerial.has(e.id));
-  const partLine = (e, s) => {
-    const own = realTitle(e.title);
-    const chapter = s && own && own.toLowerCase().replace(/^the /, '') !== s.title.toLowerCase().replace(/^the /, '') ? own : null;
-    return {
-      label: s ? `Part ${e.arc_part}` : (serial(e) || own || `Episode ${e.episode_number}`),
-      chapter,
-      number: e.episode_number,
-      href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
-    };
-  };
-  const episodeGroups = [
-    ...serials.map((x) => ({ title: x.title, href: x.href, count: x.count, episodes: x.parts.map((e) => partLine(e, x)) })),
-    ...(loose.length ? [{ title: 'Other episodes', href: null, count: plural(loose.length, 'episode', 'episodes'), episodes: loose.map((e) => partLine(e, null)) }] : []),
-  ];
+  // Every episode, grouped under its serial: the shared layout (src/lib/episode-groups.js).
+  const serialHref = (title) => serials.find((x) => x.title === title)?.href || null;
+  const episodeGroups = groupEpisodes(episodes, { hrefOf: (e) => episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }), serialHref });
 
   return {
     layout: 'adventure',
@@ -416,6 +403,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
 
     // A page for each main character: who played them, and every episode they are in.
     for (const c of mainList) {
+      const inEpisode = new Set(c.episodes.map((e) => e.id));
       const players = c.playedBy.map((p) => `${p.name} (${p.count})`).join(', ');
       await page({
         urlPath: c.href, key: 'characters',
@@ -424,7 +412,14 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
         description: `${c.name} in ${show.title}: ${c.text || ''} Played by ${players || 'an uncredited actor'}; ${c.line} across ${plural(c.serials.length, 'serial', 'serials')}.`,
         heading: c.name, intro: c.text,
         image: c.portrait?.large || null,
-        body: { kind: 'character', character: c, charactersHref: urlPath, credit: c.portrait?.credit || null },
+        body: {
+          kind: 'character', character: c, charactersHref: urlPath, credit: c.portrait?.credit || null,
+          // Only the episodes they are in, by serial, in the show page's layout.
+          groups: groupEpisodes(episodes.filter((e) => inEpisode.has(e.id)), {
+            all: episodes, serialHref: (t) => serials.find((x) => x.title === t)?.href || null,
+            hrefOf: (e) => episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
+          }),
+        },
         ld: {
           '@context': 'https://schema.org', '@type': 'ItemList', name: `${c.name} (${show.title}): episodes`,
           url: absolute(c.href),

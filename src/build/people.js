@@ -7,7 +7,8 @@ import { portraitLarge } from '../images/people.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
-import { paragraphs } from '../lib/show-text.js';
+import { paragraphs, characterList } from '../lib/show-text.js';
+import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
 const CONCURRENCY = 8;
@@ -68,11 +69,26 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
   const slug = person.slug;
   const urlPath = `/people/${slug}/`;
   const name = person.full_name;
-  const groups = creditsByShow(person).map((g) => ({
-    ...g,
-    line: showCreditLine(g),
-    rows: g.rows.map((r) => ({ ...r, href: episodePath(g.slug, r.ref) })),
-  }));
+  const db = await data();
+  const groups = [];
+  for (const g of creditsByShow(person)) {
+    const out = { ...g, line: showCreditLine(g), rows: g.rows.map((r) => ({ ...r, href: episodePath(g.slug, r.ref) })), serialGroups: null };
+    // A show with serials lists their episodes by serial, as on the show page (only the parts they're in).
+    // The table's Character column goes, so the characters they played join the line above.
+    if (g.episodes.length) {
+      const showEps = (await db.showEpisodes(g.slug)) || [];
+      if (hasSerials(showEps)) {
+        const ids = new Set(g.episodes.map((e) => e.id));
+        out.serialGroups = episodeGroups(showEps.filter((e) => ids.has(e.id)), {
+          all: showEps, hrefOf: (e) => episodePath(g.slug, { number: e.episode_number, title: e.title, id: e.id }),
+        });
+        if (!out.serialGroups.length) out.serialGroups = null;
+        const played = [...new Set(g.episodes.flatMap((e) => e.characters))];
+        if (played.length) out.line = `${out.line} · as ${characterList(played)}`;
+      }
+    }
+    groups.push(out);
+  }
   const totals = creditTotals(groups);
   const portrait = await portraitLarge({ slug, folder: person.folder_name, portrait: person.portrait?.may_publish === false ? null : person.portrait?.file_name });
   const years = lifeYears(person.born, person.died);
