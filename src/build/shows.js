@@ -11,6 +11,7 @@ import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel,
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
+import { adventureContext, buildAdventurePages } from './feature-adventure.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -70,7 +71,8 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
     if (!show) continue;
     const feature = await loadFeature(card);
     pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), feature, siteImages, assets, now }));
-    if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }));
+    if (feature?.layout === 'adventure') pages.push(...await buildAdventurePages({ feature, card, show, episodes, db, siteImages, assets, now }));
+    else if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }));
   }
   return pages;
 }
@@ -140,7 +142,13 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
   // A featured show (feature/feature.json in its art folder) gets its own page design;
   // its episode list moves to /shows/<slug>/episodes/ and the category pages.
   let template = 'pages/show.njk';
-  if (feature) {
+  if (feature?.layout === 'adventure') {
+    context.feature = await adventureContext({ feature, card, episodes, db: await data(), now });
+    context.page.bodyClass = `page-show page-feature theme-noir theme-${context.feature.theme}`;
+    if (context.feature.hero) context.page.ogImage = absolute(context.feature.hero.src);
+    context.show.characters = [];   // the main characters are shown by the layout; everyone else has a Characters page
+    template = 'pages/show-feature-adventure.njk';
+  } else if (feature) {
     context.feature = await featureContext({ feature, card, episodes, now });
     context.page.bodyClass = `page-show page-feature theme-${context.feature.theme}`;
     template = 'pages/show-feature.njk';

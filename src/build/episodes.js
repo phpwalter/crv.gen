@@ -10,6 +10,9 @@ import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { episodeArt } from '../images/episodes.js';
 import { serialTitles } from '../lib/episode-title.js';
+import { isNamedCharacter } from '../lib/characters.js';
+import { loadFeature } from './feature.js';
+import { serialsOf, characterIndexFrom, mainCharacters, characterLinker } from './feature-adventure.js';
 
 const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? t : null);
 
@@ -50,15 +53,30 @@ export async function buildEpisodePages({ siteImages, assets, now = new Date(), 
     if (only && !only.includes(card.slug)) continue;
     const episodes = await db.showEpisodeDetails(card.slug);
     const serial = serialTitles(episodes);
+    const characterHref = await characterLinks({ db, card, episodes, people });
     episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
     for (const e of episodes) {
-      pages.push(await buildEpisodePage({ e, card, serial, personSlug, genreSlug, siteImages, assets, now }));
+      pages.push(await buildEpisodePage({ e, card, serial, personSlug, characterHref, genreSlug, siteImages, assets, now }));
     }
   }
   return pages;
 }
 
-async function buildEpisodePage({ e, card, serial, personSlug, genreSlug, siteImages, assets, now }) {
+/**
+ * Where an episode's characters link: the show's Characters page (or a main character's own page)
+ * when the show has one; otherwise nowhere.
+ */
+async function characterLinks({ db, card, episodes, people }) {
+  const feature = await loadFeature(card);
+  if (feature?.layout !== 'adventure' || !feature.sections?.characters) return () => null;
+  const records = new Map(episodes.map((d) => [d.episode_id, d]));
+  const serials = serialsOf(card, episodes);
+  const chars = characterIndexFrom({ records, card, show: await db.showDetail(card.slug), serials, people });
+  const main = new Set(mainCharacters(chars, serials, episodes.length).map((c) => c.id));
+  return characterLinker({ card, feature, chars, main });
+}
+
+async function buildEpisodePage({ e, card, serial, personSlug, characterHref = () => null, genreSlug, siteImages, assets, now }) {
   const show = card;
   const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
   const urlPath = episodePath(show.slug, ref(e));
@@ -68,6 +86,22 @@ async function buildEpisodePage({ e, card, serial, personSlug, genreSlug, siteIm
   const year = e.released ? String(e.released).slice(0, 4) : '';
   const synopsis = paragraphs(e.synopsis || '');
   const person = (p) => ({ ...p, slug: personSlug.get(p.person_id) || null });
+
+  // Characters in this episode: who they are here (the episode's note), who played them;
+  // named characters link to the show's Characters page when it has one. Appearances first.
+  const characters = (e.characters || [])
+    .map((c) => {
+      const name = c.character_name || c.name;
+      return {
+        name: c.name || name,
+        named: isNamedCharacter(name),
+        href: isNamedCharacter(name) ? characterHref(c.character_id) : null,
+        note: c.notes || '',
+        mentioned: c.appearance === 'mentioned',
+        playedBy: (c.played_by || []).map((p) => ({ name: p.name, slug: personSlug.get(p.person_id) || null })),
+      };
+    })
+    .sort((a, b) => (a.mentioned - b.mentioned) || (b.named - a.named));
 
   const cast = (e.cast || []).map((c) => ({
     ...person(c),
@@ -95,7 +129,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, genreSlug, siteIm
     '.',
   ].join('');
   const description = fitDescription(e.synopsis || fallback);
-  const thin = !e.synopsis && !cast.length && !crew.length;
+  const thin = !e.synopsis && !cast.length && !crew.length && !characters.length;
 
   const context = {
     ...baseContext({ section: 'shows', images: siteImages, assets, now }),
@@ -131,6 +165,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, genreSlug, siteIm
       remakeOf: remake(e.remake_of),
       remakes: (e.remakes || []).map(remake),
       cast,
+      characters,
       crew,
       airings: airingRows(e.airings),
       recordings: (e.recordings || []).length,

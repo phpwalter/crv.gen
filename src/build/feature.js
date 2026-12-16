@@ -37,8 +37,21 @@ export async function loadFeature(card) {
   }
 }
 
-const art = (feature, rel) => path.join(feature.dir, rel);
-const outDir = (slug) => path.join('shows', slug, 'feature');
+export const art = (feature, rel) => path.join(feature.dir, rel);
+export const outDir = (slug) => path.join('shows', slug, 'feature');
+
+/**
+ * Responsive set of one picture from feature.json: { file, alt, crop?: [left, top, width, height] }.
+ * With a crop, only that region of the master is published (the master is never changed).
+ */
+export async function featureImage(feature, slug, spec, base, widths, sizes) {
+  if (!spec?.file) return null;
+  const src = art(feature, spec.file);
+  const img = spec.crop
+    ? await croppedResponsive(src, { left: spec.crop[0], top: spec.crop[1], width: spec.crop[2], height: spec.crop[3] }, outDir(slug), base, widths, sizes)
+    : await responsive(src, outDir(slug), base, widths, sizes);
+  return { ...img, alt: spec.alt || '' };
+}
 const categoryPath = (slug, cat) => (cat === ALL ? `/shows/${slug}/episodes/` : `/shows/${slug}/${cat}/`);
 
 /** Tile picture: the left part of a category banner (the scene; the lettering is on the right). */
@@ -86,7 +99,7 @@ function shiftDay(ymd, days) {
  * audio key, as the page will) and fetches the first byte. Some stream files are broken on
  * the stream host, so the daily pick prefers one that answers.
  */
-async function streamWorks(episodeId) {
+export async function streamWorks(episodeId) {
   if (!config.player.key) return false;
   try {
     const res = await fetch(`${config.api.url}/episodes/${episodeId}/audio`, {
@@ -148,7 +161,7 @@ export async function featureContext({ feature, card, episodes, now }) {
   const categories = (await db.showCategories(slug)).filter((c) => feature.categories?.[c.slug]);
   const hero = feature.hero || {};
   const welcome = feature.welcome || {};
-  const sized = async (f, base, widths, sizes) => (f?.file ? { ...(await responsive(art(feature, f.file), outDir(slug), base, widths, sizes)), alt: f.alt || '' } : null);
+  const sized = (f, base, widths, sizes) => featureImage(feature, slug, f, base, widths, sizes);
   return {
     theme: feature.theme || 'noir',
     hero: {
