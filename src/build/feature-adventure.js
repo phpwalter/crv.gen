@@ -229,6 +229,12 @@ async function people(db, card) {
   };
 }
 
+/** The header summary: the show record's, else feature.json's, else null. */
+export function headerSummary(show, feature) {
+  for (const t of [show?.summary, feature?.summary]) if (typeof t === 'string' && t.trim()) return t.trim();
+  return null;
+}
+
 /** Context for the adventure-layout show page. */
 export async function adventureContext({ feature, card, episodes: list, db, now }) {
   const slug = card.slug;
@@ -298,7 +304,8 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
     layout: 'adventure',
     theme: feature.theme || 'jungle',
     // Written for the space beside the header art; the full description then stays whole below.
-    summary: typeof feature.summary === 'string' && feature.summary.trim() ? feature.summary.trim() : null,
+    // The show record's summary (crv.show.summary); feature.json's only as a fallback.
+    summary: headerSummary(show, feature),
     episodeGroups,
     characters: {
       main: mainCharacters(chars, serials, episodes.length, feature.characters?.main)

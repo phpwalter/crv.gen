@@ -160,6 +160,7 @@ export async function featureContext({ feature, card, episodes, now }) {
   const slug = card.slug;
   const categories = (await db.showCategories(slug)).filter((c) => feature.categories?.[c.slug]);
   const hero = feature.hero || {};
+  const show = await db.showDetail(slug);
   const welcome = feature.welcome || {};
   const sized = (f, base, widths, sizes) => featureImage(feature, slug, f, base, widths, sizes);
   return {
@@ -167,7 +168,7 @@ export async function featureContext({ feature, card, episodes, now }) {
     hero: {
       mic: await sized(hero.mic, 'mic', [300, 602], '(max-width: 1100px) 26vw, 380px'),
       title: await sized(hero.title, 'title', [387], '(max-width: 1100px) 34vw, 420px'),
-      intro: hero.intro || '',
+      intro: show?.summary || hero.intro || '',   // the show's summary; feature.json's intro only as a fallback
     },
     welcome: {
       art: await sized(welcome.art, 'welcome', [352, 703], '(max-width: 1100px) 30vw, 380px'),

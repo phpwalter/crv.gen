@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { firstSentence, serialsOf, characterIndexFrom, characterLinker } from '../src/build/feature-adventure.js';
+import { firstSentence, serialsOf, characterIndexFrom, characterLinker, headerSummary } from '../src/build/feature-adventure.js';
 
 test('first sentence skips titles and initials', () => {
   assert.equal(firstSentence('Aboard the steamship Westphalia, archaeologist Dr. Hans Gunther vanishes. Then more.'),
@@ -43,4 +43,11 @@ test('character index counts each actor, and appearances with no one credited', 
   assert.equal(link(98, { pageOnly: true }), '/shows/abm/characters/captain-bart-friday/');
   assert.equal(link(7), '/shows/abm/characters/#c7');
   assert.equal(link(7, { pageOnly: true }), null);
+});
+
+test('header summary: the show record first, then feature.json', () => {
+  assert.equal(headerSummary({ summary: ' From the database. ' }, { summary: 'From the file.' }), 'From the database.');
+  assert.equal(headerSummary({ summary: null }, { summary: 'From the file.' }), 'From the file.');
+  assert.equal(headerSummary({ summary: '  ' }, {}), null);
+  assert.equal(headerSummary(null, null), null);
 });
