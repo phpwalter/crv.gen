@@ -138,7 +138,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   return {
     layout: 'adventure',
     theme: feature.theme || 'jungle',
-    hero: await featureImage(feature, slug, feature.hero, 'hero', [400, 762], '(max-width: 1100px) 42vw, 460px'),
+    hero: await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px'),
     featured,
     tiles,
   };
