@@ -297,6 +297,8 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   return {
     layout: 'adventure',
     theme: feature.theme || 'jungle',
+    // Written for the space beside the header art; the full description then stays whole below.
+    summary: typeof feature.summary === 'string' && feature.summary.trim() ? feature.summary.trim() : null,
     episodeGroups,
     characters: {
       main: mainCharacters(chars, serials, episodes.length, feature.characters?.main)
