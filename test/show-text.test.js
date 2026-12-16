@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList, castCharacters } from '../src/lib/show-text.js';
+import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList, castCharacters, principalCast } from '../src/lib/show-text.js';
 
 test('dates follow their precision', () => {
   assert.equal(formatDate('1944-06-23'), 'June 23, 1944');
@@ -78,4 +78,13 @@ test('castCharacters links names that have a page and counts the rest', () => {
   });
   assert.equal(castCharacters(['A', 'B', 'C', 'D'], 2).asMore, 2);
   assert.deepEqual(castCharacters(null), { as: [], asMore: 0 });
+});
+
+test('principalCast: a serial\'s main cast, otherwise the top five by episodes', () => {
+  const p = (name, episodes) => ({ name, episodes });
+  const cast = [p('A', 3), p('B', 90), p('C', 40), p('D', 12), p('E', 7), p('F', 1), p('G', 55)];
+  assert.deepEqual(principalCast(cast).map((x) => x.name), ['B', 'G', 'C', 'D', 'E']);
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['C', 'A']) }).map((x) => x.name), ['C', 'A']);
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['Nobody']) }).length, 5);   // no match: top five
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set() }).length, 5);
 });

@@ -145,7 +145,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-async function characterIndex({ db, card, show, serials, people }) {
+export async function characterIndex({ db, card, show, serials, people }) {
   return characterIndexFrom({ records: await details(db, card.slug), card, show, serials, people });
 }
 

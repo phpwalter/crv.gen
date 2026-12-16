@@ -7,19 +7,20 @@ import { portraitThumb } from '../images/people.js';
 import { withShowCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
-import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters } from '../lib/show-text.js';
+import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters, principalCast } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
-import { adventureContext, buildAdventurePages, characterPagesByName } from './feature-adventure.js';
+import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, mainCharacters, serialsOf } from './feature-adventure.js';
 import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
 export const LINKED = Object.freeze({ people: true, episodes: true });
 
-// Cast entries shown with a portrait and their characters; the rest are listed by name.
-const FEATURED_CAST = 24;
+// The show page names its principal cast (top 5 by episodes, or a serial's main cast);
+// everyone is on /shows/<slug>/cast/.
+const PRINCIPAL_CAST = 5;
 
 export async function buildShowIndex({ siteImages, assets, now = new Date() }) {
   const db = await data();
@@ -72,6 +73,11 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
     if (!show) continue;
     const feature = await loadFeature(card);
     pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now }));
+    // Every show's full cast; an adventure-layout show already has its own Cast page.
+    if (feature?.layout !== 'adventure') {
+      const castPage = await buildCastPage({ card, show, episodes, people, feature, db, siteImages, assets, now });
+      if (castPage) pages.push(castPage);
+    }
     if (feature?.layout === 'adventure') pages.push(...await buildAdventurePages({ feature, card, show, episodes, db, siteImages, assets, now }));
     else if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }));
   }
@@ -86,8 +92,9 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
   const featured = [];
   // Character names link to the character's own page, for shows that have them.
   const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
-  for (const p of performers.slice(0, FEATURED_CAST)) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 3, pages) });
-  const moreCast = performers.slice(FEATURED_CAST).map((p) => ({ ...p, line: creditLine(p), ...castCharacters(p.characters, 2, pages) }));
+  const principal = principalCast(performers, { mainPlayers: await mainPlayers({ db, card, show, episodes }), top: PRINCIPAL_CAST });
+  for (const p of principal) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 3, pages) });
+  const fullCast = performers.length > principal.length ? { href: `${urlPath}cast/`, count: performers.length } : null;
   const c = show.completeness || {};
   const description = show.description || '';
 
@@ -131,7 +138,7 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
       sources: (show.sources || []).filter((s) => s.source || s.url),
       characters: show.characters || [],
     },
-    cast: { featured, more: moreCast, crew },
+    cast: { featured, full: fullCast, crew },
     episodes: episodes.map((e) => ({
       ...e,
       title: serial(e) || (e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null),
@@ -187,4 +194,49 @@ function seriesLd({ show, card, urlPath, genre, episodes, performers, descriptio
     ...(show.language ? { inLanguage: show.language } : {}),
     ...(show.country ? { countryOfOrigin: { '@type': 'Country', name: show.country } } : {}),
   };
+}
+
+/**
+ * Names of everyone who played a serial's main characters (in at least half its serials), or
+ * null for a show that is not a Serial or has no character data.
+ */
+async function mainPlayers({ db, card, show, episodes }) {
+  if (!db || show.format !== 'Serial' || !hasSerials(episodes)) return null;
+  const serials = serialsOf(card, episodes);
+  const chars = await characterIndex({ db, card, show, serials, people: await db.people() });
+  const main = mainCharacters(chars, serials, episodes.length);
+  return new Set(main.flatMap((c) => c.playedBy.map((p) => p.name)));
+}
+
+/** /shows/<slug>/cast/: everyone in the cast, linked to their pages. Null with five or fewer performers. */
+async function buildCastPage({ card, show, episodes, people, feature, db, siteImages, assets, now }) {
+  const { performers } = castGroups(people);
+  if (performers.length <= PRINCIPAL_CAST) return null;
+  const showPath = `/shows/${card.slug}/`;
+  const urlPath = `${showPath}cast/`;
+  const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
+  const list = [];
+  for (const p of [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0) || String(a.name).localeCompare(b.name))) {
+    list.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 99, pages) });
+  }
+  const span = yearRange(show.first_aired, show.last_aired);
+  const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, { label: show.title, href: showPath }, { label: 'Cast' }];
+  const names = list.slice(0, 3).map((p) => p.name).join(', ');
+  const context = {
+    ...baseContext({ section: 'shows', images: siteImages, assets, now }),
+    page: {
+      title: fitTitle(`${show.title} Cast — ${names} and More | ${config.siteName}`, `${show.title} Cast | ${config.siteName}`, `${show.title} Cast`),
+      description: fitDescription(`The full cast of ${show.title}${span ? ` (${span})` : ''}: ${list.length} performers, led by ${names}, with the characters they played and their episodes.`),
+      canonical: absolute(urlPath),
+      ogImage: absolute(card.img ? card.img.src : siteImages.heroOg),
+      bodyClass: 'page-show page-cast',
+    },
+    breadcrumb: crumbs,
+    linked: LINKED,
+    show: { ...card, title: show.title, href: showPath },
+    cast: list,
+    jsonld: [breadcrumbLd(crumbs)],
+  };
+  await renderPage('pages/show-cast.njk', urlPath, context);
+  return { path: urlPath, noindex: false, images: [] };
 }
