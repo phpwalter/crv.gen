@@ -384,8 +384,19 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   if (sec.characters) {
     const urlPath = `/shows/${slug}/characters/`;
     const prose = feature.characters?.main || {};
-    const mainList = chars.filter((c) => main.has(c.id)).map((c) => ({ ...c, text: prose[c.name] || '', href: `${urlPath}${c.slug}/` }));
-    const rest = chars.filter((c) => !main.has(c.id));
+    // Each character's episodes, by serial, in the show page's layout (only the parts they are in).
+    const withGroups = (c) => {
+      const ids = new Set(c.episodes.map((e) => e.id));
+      return {
+        ...c,
+        episodeGroups: groupEpisodes(episodes.filter((e) => ids.has(e.id)), {
+          all: episodes, serialHref: (t) => serials.find((x) => x.title === t)?.href || null,
+          hrefOf: (e) => episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
+        }),
+      };
+    };
+    const mainList = chars.filter((c) => main.has(c.id)).map((c) => withGroups({ ...c, text: prose[c.name] || '', href: `${urlPath}${c.slug}/` }));
+    const rest = chars.filter((c) => !main.has(c.id)).map(withGroups);
     const groups = serials.map((x) => ({
       title: x.title, href: x.href,
       characters: rest.filter((c) => c.serials[0]?.slug === x.slug).sort((a, b) => a.name.localeCompare(b.name)),
