@@ -146,6 +146,7 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
     context.feature = await adventureContext({ feature, card, episodes, db: await data(), now });
     context.page.bodyClass = `page-show page-feature theme-noir theme-${context.feature.theme}`;
     if (context.feature.hero) context.page.ogImage = absolute(context.feature.hero.src);
+    context.show.characters = [];   // the main characters are shown by the layout; everyone else has a Characters page
     template = 'pages/show-feature-adventure.njk';
   } else if (feature) {
     context.feature = await featureContext({ feature, card, episodes, now });
