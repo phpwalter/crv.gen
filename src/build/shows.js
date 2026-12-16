@@ -11,7 +11,7 @@ import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel,
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
-import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, mainCharacters, serialsOf } from './feature-adventure.js';
+import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf } from './feature-adventure.js';
 import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
@@ -197,15 +197,17 @@ function seriesLd({ show, card, urlPath, genre, episodes, performers, descriptio
 }
 
 /**
- * Names of everyone who played a serial's main characters (in at least half its serials), or
- * null for a show that is not a Serial or has no character data.
+ * Names of everyone who played a serial's leading characters, or null for a show that is not a
+ * Serial or has no character data. Leading here means in at least a third of the serials: a wider
+ * bar than the main-character pages use (half), so a long-running lead who sat out some serials
+ * still counts (I Love a Mystery's Reggie York: 48 of 97).
  */
 async function mainPlayers({ db, card, show, episodes }) {
   if (!db || show.format !== 'Serial' || !hasSerials(episodes)) return null;
   const serials = serialsOf(card, episodes);
   const chars = await characterIndex({ db, card, show, serials, people: await db.people() });
-  const main = mainCharacters(chars, serials, episodes.length);
-  return new Set(main.flatMap((c) => c.playedBy.map((p) => p.name)));
+  const leads = chars.filter((c) => (serials.length > 1 ? c.serials.length >= serials.length / 3 : c.count >= episodes.length / 4));
+  return new Set(leads.flatMap((c) => c.playedBy.map((p) => p.name)));
 }
 
 /** /shows/<slug>/cast/: everyone in the cast, linked to their pages. Null with five or fewer performers. */
