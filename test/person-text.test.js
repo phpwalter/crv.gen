@@ -76,3 +76,14 @@ test('biography HTML: plain for descriptions, only emphasis kept for display', (
   assert.equal(safeInlineHtml(bio), 'Starred in X-1 (like <em>A Logic Named Joe</em>).\n\nSee this &amp; x\n\nNext.');
   assert.equal(safeInlineHtml('<i>a</i> <b onclick="x">b</b> 1 < 2'), '<em>a</em> <strong>b</strong> 1 &lt; 2');
 });
+
+test('outsideLinks: IMDb first, Wikidata labelled, photo links left out', () => {
+  const out = outsideLinks([
+    { source: 'web_page', url: 'https://example.com/bio' },
+    { source: 'wikidata', url: 'https://www.wikidata.org/wiki/Q11880745' },
+    { source: 'photo_link', url: 'https://example.com/p.jpg' },
+    { source: 'imdb', url: 'https://www.imdb.com/name/nm0469608/' },
+  ]);
+  assert.deepEqual(out.map((l) => l.label), ['IMDb', 'Wikidata', 'Web page']);
+  assert.equal(out[0].host, 'imdb.com');
+});

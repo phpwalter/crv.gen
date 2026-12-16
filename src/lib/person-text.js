@@ -138,13 +138,17 @@ export function personDescription(name, groups, totals) {
   return `${name}: ${roles} in ${eps}${showText}${yrs}. Old-time radio credits, characters and episodes.`;
 }
 
-const LINK_LABELS = { web_page: 'Web page', sound_clip: 'Sound clip', wikipedia: 'Wikipedia', imdb: 'IMDb' };
+const LINK_LABELS = { web_page: 'Web page', sound_clip: 'Sound clip', wikipedia: 'Wikipedia', imdb: 'IMDb', wikidata: 'Wikidata' };
+// IMDb first: it is the link most readers want; Wikidata (the evidence for it) after.
+const LINK_ORDER = ['imdb', 'wikipedia', 'wikidata'];
 
 /** Outside links worth showing (photo links are image sources, not pages). */
 export function outsideLinks(links) {
   return (links || [])
     .filter((l) => l.url && /^https?:\/\//.test(l.url) && l.source !== 'photo_link')
-    .map((l) => ({ url: l.url, label: LINK_LABELS[l.source] || l.source.replace(/_/g, ' '), host: new URL(l.url).hostname.replace(/^www\./, '') }));
+    .map((l, i) => ({ l, i, rank: LINK_ORDER.includes(l.source) ? LINK_ORDER.indexOf(l.source) : LINK_ORDER.length }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map(({ l }) => ({ url: l.url, label: LINK_LABELS[l.source] || l.source.replace(/_/g, ' '), host: new URL(l.url).hostname.replace(/^www\./, '') }));
 }
 
 /** First letter for the A–Z index (by sort name, "Morris, Chester" → "M"); '#' for anything else. */
