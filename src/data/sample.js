@@ -64,6 +64,7 @@ export default {
   async showPeople() { return []; },
   async showEpisodeDetails() { return []; },
   async showCategories() { return []; },
+  async showCharacterPortraits() { return []; },
   async showEpisodeCategories() { return []; },
   async onThisDay() { return []; },
   async episode() { return null; },

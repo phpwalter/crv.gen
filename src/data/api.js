@@ -79,6 +79,8 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     showEpisodeCategories: (slug) => once(`episode-categories:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/episode-categories`)).data),
     // Episodes first aired on a month and day ("01-14"), any year. Never cached: it is "today".
     onThisDay: async (slug, monthDay) => (await get(`/shows/${encodeURIComponent(slug)}/on-this-day/${monthDay}`)).data,
+    // A show's character portraits (filed under the show's characters folder in crv.assets).
+    showCharacterPortraits: (slug) => once(`character-portraits:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/character-portraits`)).data),
     episode: (id) => once(`episode:${id}`, async () => (await get(`/episodes/${id}`)).data),
     showPeople: (slug) => once(`people:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/people`)).data),
 

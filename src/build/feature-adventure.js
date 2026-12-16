@@ -11,6 +11,9 @@
 import { config } from '../config.js';
 import { featureImage, streamWorks } from './feature.js';
 import { portraitThumb } from '../images/people.js';
+import { responsive } from '../images/pipeline.js';
+import { findShowFolder } from '../lib/assets.js';
+import path from 'node:path';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { localDate } from '../lib/daily-pick.js';
@@ -142,6 +145,33 @@ async function characterIndex({ db, card, show, serials, people }) {
   return characterIndexFrom({ records: await details(db, card.slug), card, show, serials, people });
 }
 
+/**
+ * Character portraits for a show, by character id: { large, small } responsive sets, made from the
+ * masters in the show's characters folder. Only publishable images; a missing master is skipped.
+ */
+async function characterPortraits(db, card) {
+  const folder = await findShowFolder(config.paths.assetsMaster, card.slug, card.genre);
+  const out = new Map();
+  if (!folder) return out;
+  for (const p of await db.showCharacterPortraits(card.slug)) {
+    if (!p.may_publish) continue;
+    const src = path.join(folder, 'characters', p.file_name);
+    const base = p.file_name.replace(/_[0-9a-f-]{36}\.webp$/, '');
+    const rel = path.join('shows', card.slug, 'characters');
+    try {
+      out.set(p.character_id, {
+        large: { ...(await responsive(src, rel, base, [400, 800], '(max-width: 1100px) 28vw, 340px')), alt: `${p.name}, as pictured for ${card.title || card.slug}` },
+        small: { ...(await responsive(src, rel, `${base}-thumb`, [96, 192], '96px')), alt: '' },
+        credit: p.credit || null,
+      });
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+      console.warn(`  character portrait missing: ${src}`);
+    }
+  }
+  return out;
+}
+
 /** Where a character's name should link, or null (walk-on roles, shows without a Characters page). */
 export function characterLinker({ card, feature, chars, main }) {
   if (feature?.layout !== 'adventure' || !feature.sections?.characters) return () => null;
@@ -266,14 +296,16 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const serials = serialsOf(card, episodes);
   const serial = serialTitles(episodes);
   const { performers, crew } = await people(db, card);
-  const chars = await characterIndex({ db, card, show, serials, people: await db.showPeople(slug) });
+  const portraits = await characterPortraits(db, card);
+  const chars = (await characterIndex({ db, card, show, serials, people: await db.showPeople(slug) }))
+    .map((c) => ({ ...c, portrait: portraits.get(c.id) || null }));
   const main = new Set(mainCharacters(chars, serials, episodes.length).map((c) => c.id));
   const showCrumb = { label: show.title, href: `/shows/${slug}/` };
   const pages = [];
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
 
-  const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld }) => {
-    const image = await tileImage(key);
+  const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null }) => {
+    const image = own || await tileImage(key);
     const context = {
       ...baseContext({ section: 'shows', images: siteImages, assets, now }),
       page: {
@@ -360,7 +392,8 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
         title: fitTitle(`${c.name} — ${show.title} Character, ${c.line} | ${config.siteName}`, `${c.name} — ${show.title} | ${config.siteName}`, `${c.name} — ${show.title}`),
         description: `${c.name} in ${show.title}: ${c.text || ''} Played by ${players || 'an uncredited actor'}; ${c.line} across ${plural(c.serials.length, 'serial', 'serials')}.`,
         heading: c.name, intro: c.text,
-        body: { kind: 'character', character: c, charactersHref: urlPath },
+        image: c.portrait?.large || null,
+        body: { kind: 'character', character: c, charactersHref: urlPath, credit: c.portrait?.credit || null },
         ld: {
           '@context': 'https://schema.org', '@type': 'ItemList', name: `${c.name} (${show.title}): episodes`,
           url: absolute(c.href),
