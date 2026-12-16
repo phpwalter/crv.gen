@@ -69,6 +69,20 @@ export function castGroups(people) {
   };
 }
 
+/**
+ * The principal cast for a show page. A serial's main cast is everyone who played one of its main
+ * characters (`mainPlayers`, by name); any other show gets its top `top` performers by episodes.
+ * A serial whose main characters have no credited players falls back to the top `top` too.
+ */
+export function principalCast(performers, { mainPlayers = null, top = 5 } = {}) {
+  const byEpisodes = [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0));
+  if (mainPlayers && mainPlayers.size) {
+    const main = byEpisodes.filter((p) => mainPlayers.has(p.name));
+    if (main.length) return main;
+  }
+  return byEpisodes.slice(0, top);
+}
+
 /** "218 episodes · 1945–1949" for a cast line. */
 export function creditLine(p) {
   const eps = p.episodes ? `${p.episodes} ${p.episodes === 1 ? 'episode' : 'episodes'}` : '';
