@@ -102,6 +102,16 @@ export function paragraphs(text, sentencesPer = 3, minLength = 450) {
   return out;
 }
 
+/**
+ * The characters in a cast line, at most `max`: { as: [{ name, href }], asMore }. A name links when
+ * `pages` (name -> url) has a page for that character.
+ */
+export function castCharacters(names, max = 3, pages = new Map()) {
+  const list = names || [];
+  const shown = list.length <= max ? list : list.slice(0, max);
+  return { as: shown.map((name) => ({ name, href: pages.get(name) || null })), asMore: list.length - shown.length };
+}
+
 /** "Boston Blackie" / "Jim, Ted and 14 more" : at most `max` names. */
 export function characterList(names, max = 3) {
   const list = names || [];

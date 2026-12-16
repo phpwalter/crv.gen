@@ -101,7 +101,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
       const name = c.character_name || c.name;
       if (!c.character_id || !isNamedCharacter(name)) continue;
       if (!chars.has(c.character_id)) {
-        chars.set(c.character_id, { id: c.character_id, name, anchor: `c${c.character_id}`, note: notes.get(c.character_id) || '', episodes: new Map(), appears: 0, serials: new Map(), playedBy: new Map() });
+        chars.set(c.character_id, { id: c.character_id, name, anchor: `c${c.character_id}`, note: notes.get(c.character_id) || '', episodes: new Map(), appears: 0, serials: new Map(), playedBy: new Map(), uncredited: 0 });
       }
       const x = chars.get(c.character_id);
       const s = serialOf.get(id);
@@ -113,6 +113,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
         note: c.notes || '', mentioned: c.appearance === 'mentioned', playedBy: players,
       });
       if (c.appearance !== 'mentioned') x.appears++;
+      if (c.appearance !== 'mentioned' && !players.length) x.uncredited++;   // in it, but no actor credited
       if (s) x.serials.set(s.slug, s);
       for (const p of players) {
         const cur = x.playedBy.get(p.name) || { ...p, count: 0 };
@@ -136,6 +137,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
         line: plural(eps.length, 'episode', 'episodes'),
         serials: bySerial, loose, episodes: eps,
         playedBy: [...x.playedBy.values()].sort((a, b) => b.count - a.count),
+        uncredited: x.uncredited,
       };
     })
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -172,16 +174,34 @@ async function characterPortraits(db, card) {
   return out;
 }
 
-/** Where a character's name should link, or null (walk-on roles, shows without a Characters page). */
+/**
+ * Where a character's name should link, or null (walk-on roles, shows without a Characters page).
+ * Main characters go to their own page, the rest to their entry on the Characters page; with
+ * `pageOnly`, only characters with a page of their own link.
+ */
 export function characterLinker({ card, feature, chars, main }) {
   if (feature?.layout !== 'adventure' || !feature.sections?.characters) return () => null;
   const base = `/shows/${card.slug}/characters/`;
   const byId = new Map(chars.map((c) => [c.id, c]));
-  return (characterId) => {
+  return (characterId, { pageOnly = false } = {}) => {
     const c = byId.get(characterId);
     if (!c) return null;
-    return main.has(c.id) ? `${base}${c.slug}/` : `${base}#${c.anchor}`;
+    if (main.has(c.id)) return `${base}${c.slug}/`;
+    return pageOnly ? null : `${base}#${c.anchor}`;
   };
+}
+
+/**
+ * Character pages by name, for cast lists that carry names only (the show page's Cast section):
+ * name -> the main character's own page. Empty for shows without character pages.
+ */
+export async function characterPagesByName({ db, card, feature, show, episodes, people }) {
+  const out = new Map();
+  if (feature?.layout !== 'adventure' || !feature.sections?.characters) return out;
+  const serials = serialsOf(card, episodes);
+  const chars = await characterIndex({ db, card, show, serials, people });
+  for (const c of mainCharacters(chars, serials, episodes.length)) out.set(c.name, `/shows/${card.slug}/characters/${c.slug}/`);
+  return out;
 }
 
 /** Main characters: in at least half the serials (or a quarter of the episodes, for shows without serials). */
@@ -219,6 +239,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   const show = await db.showDetail(slug);
   const allPeople = await db.showPeople(slug);
   const chars = await characterIndex({ db, card, show, serials, people: allPeople });
+  const portraits = await characterPortraits(db, card);
   const serial = serialTitles(episodes);
 
   let featured = null;
@@ -278,7 +299,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
     episodeGroups,
     characters: {
       main: mainCharacters(chars, serials, episodes.length, feature.characters?.main)
-        .map((c) => ({ ...c, href: sec.characters ? `/shows/${slug}/characters/${c.slug}/` : null })),
+        .map((c) => ({ ...c, portrait: portraits.get(c.id) || null, href: sec.characters ? `/shows/${slug}/characters/${c.slug}/` : null })),
       total: chars.length,
       href: sec.characters ? `/shows/${slug}/characters/` : null,
     },

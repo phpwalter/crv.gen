@@ -105,7 +105,8 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
 
   const cast = (e.cast || []).map((c) => ({
     ...person(c),
-    characters: (c.characters || []).map((ch) => ch.name).filter(Boolean),
+    // The characters they play, linked to the character's own page where there is one.
+    characters: (c.characters || []).filter((ch) => ch.name).map((ch) => ({ name: ch.name, href: characterHref(ch.character_id, { pageOnly: true }) })),
   }));
   const crew = (e.crew || []).map(person);
   const remake = (x) => x && ({ label: episodeLabel(x, serial), number: x.episode_number, date: formatDate(x.released, 'day'), href: episodePath(show.slug, ref(x)) });
