@@ -11,12 +11,7 @@ export function slugify(text) {
     .replace(/^-+|-+$/g, '');
 }
 
-// "042-the-stolen-pearls". Untitled episodes stay unique by number.
-export function episodeSlug(number, title) {
-  const n = String(number).padStart(3, '0');
-  const t = slugify(title);
-  return t && t !== 'unknown' ? `${n}-${t}` : n;
-}
+// Episode URLs: see episode-url.js.
 
 // URL slug for a person: first-last ("chester-morris").
 export function personSlug(firstName, lastName) {

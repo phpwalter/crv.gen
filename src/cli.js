@@ -6,6 +6,7 @@
 //   images               regenerate published images from crv.assets
 //   serve                local preview server for the built site
 //   config               print the resolved configuration (password hidden)
+//   today                rebuild featured show pages (daily "Years Ago Today")
 //   new-show <genre> "Name" …  create crv.assets/shows/<genre>/<slug> folders
 
 const command = process.argv[2] ?? 'help';
@@ -53,6 +54,13 @@ const commands = {
     const showIndex = await buildShowIndex({ siteImages: images, assets });
     const showPages = await buildShowPages({ siteImages: images, assets });
     console.log(`shows    → shows/ and ${showPages.length} show pages (${showPages.filter((p) => p.noindex).length} kept out of search)`);
+    const { buildEpisodePages } = await import('./build/episodes.js');
+    const episodePages = await buildEpisodePages({ siteImages: images, assets });
+    console.log(`episodes → ${episodePages.length} episode pages (${episodePages.filter((p) => p.noindex).length} kept out of search)`);
+    const { buildPeopleIndex, buildPersonPages } = await import('./build/people.js');
+    const peopleIndex = await buildPeopleIndex({ siteImages: images, assets });
+    const personPages = await buildPersonPages({ siteImages: images, assets });
+    console.log(`people   → people/ and ${personPages.length} person pages (${personPages.filter((p) => p.noindex).length} kept out of search)`);
     await writeRobots();
     await writeSitemap([
       { path: '/', images: [config.siteUrl + images.hero.src] },
@@ -60,6 +68,9 @@ const commands = {
       ...genrePages.filter((p) => !p.noindex),
       ...showIndex,
       ...showPages.filter((p) => !p.noindex),
+      ...peopleIndex,
+      ...personPages.filter((p) => !p.noindex),
+      ...episodePages.filter((p) => !p.noindex),
     ]);
     console.log('seo      → robots.txt, sitemap.xml');
     console.log(`Done in ${((Date.now() - started) / 1000).toFixed(1)}s → ${config.paths.output}`);
@@ -76,6 +87,48 @@ const commands = {
     if (!only.length) await buildShowIndex({ siteImages: images, assets });
     const pages = await buildShowPages({ siteImages: images, assets, only: only.length ? only : null });
     console.log(`${pages.length} show pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
+  },
+
+  // npm run today: rebuild the featured show pages that change daily ("Years Ago Today", featured serial).
+  // Run it just after midnight (site time zone), e.g. from Windows Task Scheduler.
+  async today() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildShowPages } = await import('./build/shows.js');
+    const { loadFeature } = await import('./build/feature.js');
+    const { withShowCards } = await import('./build/cards.js');
+    const { data } = await import('./data/index.js');
+    const slugs = [];
+    for (const card of await withShowCards(await (await data()).shows())) {
+      const f = await loadFeature(card);
+      if (f?.anniversary || f?.daily) slugs.push(card.slug);
+    }
+    if (!slugs.length) { console.log('No featured show pages change daily.'); return; }
+    const pages = await buildShowPages({ siteImages: await siteImages(), assets: await assetUrls(), only: slugs });
+    console.log(`today    → ${slugs.join(', ')} (${pages.length} pages)`);
+  },
+
+  // npm run build:people [-- slug …]: rebuild person pages only (all, or the ones named).
+  async people() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildPeopleIndex, buildPersonPages } = await import('./build/people.js');
+    const only = process.argv.slice(3);
+    const images = await siteImages();
+    const assets = await assetUrls();
+    if (!only.length) await buildPeopleIndex({ siteImages: images, assets });
+    const pages = await buildPersonPages({ siteImages: images, assets, only: only.length ? only : null });
+    console.log(`${pages.length} person pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
+  },
+
+  // npm run build:episodes [-- show-slug …]: rebuild episode pages only (all shows, or the ones named).
+  async episodes() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildEpisodePages } = await import('./build/episodes.js');
+    const only = process.argv.slice(3);
+    const pages = await buildEpisodePages({ siteImages: await siteImages(), assets: await assetUrls(), only: only.length ? only : null });
+    console.log(`${pages.length} episode pages rebuilt`);
   },
 
   async home() {
@@ -109,7 +162,7 @@ const commands = {
 
   async queue() { notYet('queue'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|shows [slug…]|images|serve|config|new-show|queue>');
+    console.log('Usage: crv-gen <build|home|today|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
   },
 };
 

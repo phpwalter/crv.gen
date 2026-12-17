@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { firstSentence, serialsOf, characterIndexFrom, characterLinker, headerSummary } from '../src/build/feature-adventure.js';
+
+test('first sentence skips titles and initials', () => {
+  assert.equal(firstSentence('Aboard the steamship Westphalia, archaeologist Dr. Hans Gunther vanishes. Then more.'),
+    'Aboard the steamship Westphalia, archaeologist Dr. Hans Gunther vanishes.');
+  assert.equal(firstSentence('Captain Bart Friday meets J. B. Smith in St. Louis! Later...'), 'Captain Bart Friday meets J. B. Smith in St. Louis!');
+  assert.equal(firstSentence('No ending'), 'No ending');
+  assert.equal(firstSentence(''), '');
+});
+
+test('serials group parts in order and link to their pages', () => {
+  const ep = (id, n, arc, part, synopsis = '') => ({ id, episode_number: n, title: arc, arc_title: arc, arc_part: part, synopsis });
+  const s = serialsOf({ slug: 'adventures-by-morse' }, [
+    ep(3, 12, 'A Coffin for the Lady', 2), ep(1, 1, 'The City of the Dead', 1, 'It begins. Then.'), ep(2, 11, 'A Coffin for the Lady', 1, 'A coffin. More.'), { id: 9, episode_number: 99, title: 'Stray' },
+  ]);
+  assert.deepEqual(s.map((x) => x.title), ['The City of the Dead', 'A Coffin for the Lady']);
+  assert.equal(s[1].href, '/shows/adventures-by-morse/stories/a-coffin-for-the-lady/');
+  assert.deepEqual(s[1].parts.map((p) => p.arc_part), [1, 2]);
+  assert.equal(s[1].teaser, 'A coffin.');
+  assert.equal(s[1].count, '2 parts');
+});
+
+test('character index counts each actor, and appearances with no one credited', () => {
+  const ch = (played, appearance = 'appears') => ({ character_id: 98, character_name: 'Captain Bart Friday', appearance, played_by: played });
+  const ellis = [{ person_id: 1, name: 'David Ellis' }];
+  const lewis = [{ person_id: 2, name: 'Elliott Lewis' }];
+  const records = new Map([
+    [1, { episode_number: 1, title: 'One', characters: [ch(ellis)] }],
+    [2, { episode_number: 2, title: 'Two', characters: [ch(ellis)] }],
+    [3, { episode_number: 3, title: 'Three', characters: [ch(lewis)] }],
+    [4, { episode_number: 4, title: 'Four', characters: [ch(null)] }],
+    [5, { episode_number: 5, title: 'Five', characters: [ch(null, 'mentioned')] }],
+  ]);
+  const [friday] = characterIndexFrom({ records, card: { slug: 'abm' }, show: {}, serials: [], people: [] });
+  assert.equal(friday.count, 5);
+  assert.deepEqual(friday.playedBy.map((p) => [p.name, p.count]), [['David Ellis', 2], ['Elliott Lewis', 1]]);
+  assert.equal(friday.uncredited, 1);   // the mentioned-only episode is not counted
+  assert.equal(friday.mentioned, 1);
+
+  const link = characterLinker({ card: { slug: 'abm' }, feature: { layout: 'adventure', sections: { characters: {} } }, chars: [friday, { id: 7, slug: 'ernie', anchor: 'c7' }], main: new Set([98]) });
+  assert.equal(link(98, { pageOnly: true }), '/shows/abm/characters/captain-bart-friday/');
+  assert.equal(link(7), '/shows/abm/characters/#c7');
+  assert.equal(link(7, { pageOnly: true }), null);
+});
+
+test('header summary: the show record first, then feature.json', () => {
+  assert.equal(headerSummary({ summary: ' From the database. ' }, { summary: 'From the file.' }), 'From the database.');
+  assert.equal(headerSummary({ summary: null }, { summary: 'From the file.' }), 'From the file.');
+  assert.equal(headerSummary({ summary: '  ' }, {}), null);
+  assert.equal(headerSummary(null, null), null);
+});

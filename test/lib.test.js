@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slugify, episodeSlug, personSlug, personFolder } from '../src/lib/slug.js';
+import { slugify, personSlug, personFolder } from '../src/lib/slug.js';
+import { episodeSlug } from '../src/lib/episode-url.js';
 import { dailyPick, localDate } from '../src/lib/daily-pick.js';
 
 test('slugify', () => {
@@ -11,9 +12,9 @@ test('slugify', () => {
 });
 
 test('episodeSlug', () => {
-  assert.equal(episodeSlug(42, 'The Stolen Pearls'), '042-the-stolen-pearls');
-  assert.equal(episodeSlug(7, 'unknown'), '007');
-  assert.equal(episodeSlug(1234, ''), '1234');
+  assert.equal(episodeSlug({ number: 42, title: 'The Stolen Pearls' }), '042-the-stolen-pearls');
+  assert.equal(episodeSlug({ number: 7, title: 'unknown' }), '007');
+  assert.equal(episodeSlug({ number: 1234, title: '' }), '1234');
 });
 
 test('person slugs', () => {

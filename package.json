@@ -14,12 +14,15 @@
     "build": "node src/cli.js build",
     "build:home": "node src/cli.js home",
     "build:shows": "node src/cli.js shows",
+    "build:people": "node src/cli.js people",
+    "build:episodes": "node src/cli.js episodes",
     "build:queue": "node src/cli.js queue",
     "images": "node src/cli.js images",
     "config": "node src/cli.js config",
     "new-show": "node src/cli.js new-show",
     "test": "node --test test/*.test.js",
-    "serve": "node src/cli.js serve"
+    "serve": "node src/cli.js serve",
+    "today": "node src/cli.js today"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

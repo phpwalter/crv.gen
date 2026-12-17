@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList } from '../src/lib/show-text.js';
+import { formatDate, yearRange, runLine, dateSpan, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, characterList, castCharacters, principalCast } from '../src/lib/show-text.js';
 
 test('dates follow their precision', () => {
   assert.equal(formatDate('1944-06-23'), 'June 23, 1944');
@@ -26,6 +26,7 @@ test('network run lines', () => {
     'Syndicated · April 11, 1945 – October 25, 1950 · 30 minutes',
   );
   assert.equal(dateSpan('1947-01-01', 'year', '1947-06-01', 'month'), '1947 – June 1947');
+  assert.equal(dateSpan('1939-09-06', 'day', '1939-09-29', 'day'), 'September 6–29, 1939');
 });
 
 test('cast groups: performers, then crew by role', () => {
@@ -67,4 +68,23 @@ test('character lists are capped', () => {
   assert.equal(characterList(['Boston Blackie']), 'Boston Blackie');
   assert.equal(characterList(['A', 'B', 'C', 'D', 'E']), 'A, B, C and 2 more');
   assert.equal(characterList(null), '');
+});
+
+test('castCharacters links names that have a page and counts the rest', () => {
+  const pages = new Map([['Captain Bart Friday', '/shows/abm/characters/captain-bart-friday/']]);
+  assert.deepEqual(castCharacters(['Captain Bart Friday', 'Ernie Morton'], 3, pages), {
+    as: [{ name: 'Captain Bart Friday', href: '/shows/abm/characters/captain-bart-friday/' }, { name: 'Ernie Morton', href: null }],
+    asMore: 0,
+  });
+  assert.equal(castCharacters(['A', 'B', 'C', 'D'], 2).asMore, 2);
+  assert.deepEqual(castCharacters(null), { as: [], asMore: 0 });
+});
+
+test('principalCast: a serial\'s main cast, otherwise the top five by episodes', () => {
+  const p = (name, episodes) => ({ name, episodes });
+  const cast = [p('A', 3), p('B', 90), p('C', 40), p('D', 12), p('E', 7), p('F', 1), p('G', 55)];
+  assert.deepEqual(principalCast(cast).map((x) => x.name), ['B', 'G', 'C', 'D', 'E']);
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['C', 'A']) }).map((x) => x.name), ['C', 'A']);
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['Nobody']) }).length, 5);   // no match: top five
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set() }).length, 5);
 });

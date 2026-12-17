@@ -23,3 +23,9 @@ test('fitTitle picks the first that fits', () => {
   assert.equal(fitTitle('x'.repeat(80), 'short'), 'short');
   assert.equal(fitTitle('a', 'b'), 'a');
 });
+
+test('fitTitle cuts the last candidate at a word when nothing fits', () => {
+  const t = fitTitle('Blackie and Mary go to Canyon Dude Ranch to investigate Tom\'s disappearance — Boston Blackie', 'Blackie and Mary go to Canyon Dude Ranch to investigate Tom\'s disappearance');
+  assert.ok(t.length <= 65, t);
+  assert.equal(t, 'Blackie and Mary go to Canyon Dude Ranch to investigate Tom\'s…');
+});

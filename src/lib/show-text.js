@@ -41,6 +41,10 @@ export function runLine(run) {
 export function dateSpan(a, ap, b, bp) {
   const ya = String(a).slice(0, 4);
   const yb = String(b).slice(0, 4);
+  if (ya === yb && ap === 'day' && bp === 'day' && String(a).slice(5, 7) === String(b).slice(5, 7)) {
+    const [month, day] = formatDate(a, ap).replace(/,? \d{4}$/, '').split(' ');
+    return `${month} ${day}–${Number(String(b).slice(8, 10))}, ${ya}`;
+  }
   if (ya === yb && ap !== 'year' && bp !== 'year') {
     const first = formatDate(a, ap).replace(/,? \d{4}$/, '');
     return `${first} – ${formatDate(b, bp)}`;
@@ -63,6 +67,20 @@ export function castGroups(people) {
     performers,
     crew: [...crew.entries()].map(([role, list]) => ({ role, people: list })),
   };
+}
+
+/**
+ * The principal cast for a show page. A serial's main cast is everyone who played one of its main
+ * characters (`mainPlayers`, by name); any other show gets its top `top` performers by episodes.
+ * A serial whose main characters have no credited players falls back to the top `top` too.
+ */
+export function principalCast(performers, { mainPlayers = null, top = 5 } = {}) {
+  const byEpisodes = [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0));
+  if (mainPlayers && mainPlayers.size) {
+    const main = byEpisodes.filter((p) => mainPlayers.has(p.name));
+    if (main.length) return main;
+  }
+  return byEpisodes.slice(0, top);
 }
 
 /** "218 episodes · 1945–1949" for a cast line. */
@@ -96,6 +114,16 @@ export function paragraphs(text, sentencesPer = 3, minLength = 450) {
   const out = [];
   for (let i = 0; i < sentences.length; i += sentencesPer) out.push(sentences.slice(i, i + sentencesPer).join(' '));
   return out;
+}
+
+/**
+ * The characters in a cast line, at most `max`: { as: [{ name, href }], asMore }. A name links when
+ * `pages` (name -> url) has a page for that character.
+ */
+export function castCharacters(names, max = 3, pages = new Map()) {
+  const list = names || [];
+  const shown = list.length <= max ? list : list.slice(0, max);
+  return { as: shown.map((name) => ({ name, href: pages.get(name) || null })), asMore: list.length - shown.length };
 }
 
 /** "Boston Blackie" / "Jim, Ted and 14 more" : at most `max` names. */

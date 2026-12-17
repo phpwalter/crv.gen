@@ -1,0 +1,203 @@
+// Episode pages: /shows/<show>/episodes/<nnn>-<title>/ for every episode of every show.
+import { config } from '../config.js';
+import { data } from '../data/index.js';
+import { baseContext, absolute } from '../render/context.js';
+import { renderPage } from '../render/env.js';
+import { withShowCards } from './cards.js';
+import { fitDescription, fitTitle } from '../lib/seo-text.js';
+import { breadcrumbLd } from '../seo/jsonld.js';
+import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
+import { episodePath } from '../lib/episode-url.js';
+import { episodeArt } from '../images/episodes.js';
+import { serialTitles } from '../lib/episode-title.js';
+import { isNamedCharacter } from '../lib/characters.js';
+import { loadFeature } from './feature.js';
+import { serialsOf, characterIndexFrom, mainCharacters, characterLinker } from './feature-adventure.js';
+
+const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? t : null);
+
+/**
+ * The name an episode goes by on the site: its title, "Title, Part N" for a serial
+ * part (see lib/episode-title.js), or "Episode 45" when it has no title.
+ */
+export function episodeLabel(e, serial = null) {
+  const part = serial ? serial(e) : null;
+  if (part) return part;
+  const title = realTitle(e.title);
+  if (title) return title;
+  return e.episode_number != null ? `Episode ${e.episode_number}` : 'Untitled episode';
+}
+
+/** Broadcast rows: "February 24, 1974 · Columbia Broadcasting System · original". */
+export function airingRows(airings) {
+  return (airings || []).map((a) => ({
+    date: formatDate(a.date, 'day'),
+    time: a.time ? `${String(a.time).slice(0, 5)}${a.time_zone ? ` ${a.time_zone}` : ''}` : '',
+    network: a.network || '',
+    station: a.station || '',
+    type: a.type || '',
+    feed: a.feed && a.feed !== 'unspecified' ? a.feed : '',
+    asAired: a.title_as_aired || '',
+    notes: a.notes || '',
+  }));
+}
+
+export async function buildEpisodePages({ siteImages, assets, now = new Date(), only = null }) {
+  const db = await data();
+  const [cards, people, genres] = [await withShowCards(await db.shows()), await db.people(), await db.genres()];
+  const personSlug = new Map(people.map((p) => [p.id, p.slug]));
+  const genreSlug = new Map(genres.map((g) => [g.name.toLowerCase(), g.slug]));
+  const pages = [];
+
+  for (const card of cards) {
+    if (only && !only.includes(card.slug)) continue;
+    const episodes = await db.showEpisodeDetails(card.slug);
+    const serial = serialTitles(episodes);
+    const characterHref = await characterLinks({ db, card, episodes, people });
+    episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
+    for (const e of episodes) {
+      pages.push(await buildEpisodePage({ e, card, serial, personSlug, characterHref, genreSlug, siteImages, assets, now }));
+    }
+  }
+  return pages;
+}
+
+/**
+ * Where an episode's characters link: the show's Characters page (or a main character's own page)
+ * when the show has one; otherwise nowhere.
+ */
+async function characterLinks({ db, card, episodes, people }) {
+  const feature = await loadFeature(card);
+  if (feature?.layout !== 'adventure' || !feature.sections?.characters) return () => null;
+  const records = new Map(episodes.map((d) => [d.episode_id, d]));
+  const serials = serialsOf(card, episodes);
+  const chars = characterIndexFrom({ records, card, show: await db.showDetail(card.slug), serials, people });
+  const main = new Set(mainCharacters(chars, serials, episodes.length).map((c) => c.id));
+  return characterLinker({ card, feature, chars, main });
+}
+
+async function buildEpisodePage({ e, card, serial, personSlug, characterHref = () => null, genreSlug, siteImages, assets, now }) {
+  const show = card;
+  const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
+  const urlPath = episodePath(show.slug, ref(e));
+  const label = episodeLabel(e, serial);
+  const art = await episodeArt({ showSlug: show.slug, genreSlug: show.genre, pagePath: urlPath, images: e.images });
+  const aired = formatDate(e.released, e.released_precision || 'day');
+  const year = e.released ? String(e.released).slice(0, 4) : '';
+  const synopsis = paragraphs(e.synopsis || '');
+  const person = (p) => ({ ...p, slug: personSlug.get(p.person_id) || null });
+
+  // Characters in this episode: who they are here (the episode's note), who played them;
+  // named characters link to the show's Characters page when it has one. Appearances first.
+  const characters = (e.characters || [])
+    .map((c) => {
+      const name = c.character_name || c.name;
+      return {
+        name: c.name || name,
+        named: isNamedCharacter(name),
+        href: isNamedCharacter(name) ? characterHref(c.character_id) : null,
+        note: c.notes || '',
+        mentioned: c.appearance === 'mentioned',
+        playedBy: (c.played_by || []).map((p) => ({ name: p.name, slug: personSlug.get(p.person_id) || null })),
+      };
+    })
+    .sort((a, b) => (a.mentioned - b.mentioned) || (b.named - a.named));
+
+  const cast = (e.cast || []).map((c) => ({
+    ...person(c),
+    // The characters they play, linked to the character's own page where there is one.
+    characters: (c.characters || []).filter((ch) => ch.name).map((ch) => ({ name: ch.name, href: characterHref(ch.character_id, { pageOnly: true }) })),
+  }));
+  const crew = (e.crew || []).map(person);
+  const remake = (x) => x && ({ label: episodeLabel(x, serial), number: x.episode_number, date: formatDate(x.released, 'day'), href: episodePath(show.slug, ref(x)) });
+
+  const facts = [
+    e.episode_number != null && { label: 'Episode', value: `No. ${e.episode_number}` },
+    aired && { label: 'First aired', value: aired },
+    e.runtime_minutes && { label: 'Running time', value: `${e.runtime_minutes} minutes` },
+    e.kind && e.kind !== 'Regular' && { label: 'Kind', value: e.kind },
+    recordingLabel(e.recording_status) && { label: 'Recording', value: recordingLabel(e.recording_status) },
+  ].filter(Boolean);
+
+  const crumbs = [
+    { label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' },
+    { label: show.title, href: `/shows/${show.slug}/` }, { label },
+  ];
+  const fallback = [
+    `${label}: ${e.episode_number != null ? `episode ${e.episode_number} of ` : ''}${show.title}`,
+    aired ? `, first aired ${aired}` : '',
+    cast.length ? `. With ${cast.slice(0, 3).map((c) => c.name).join(', ')}` : '',
+    '.',
+  ].join('');
+  const description = fitDescription(e.synopsis || fallback);
+  const thin = !e.synopsis && !cast.length && !crew.length && !characters.length;
+
+  const context = {
+    ...baseContext({ section: 'shows', images: siteImages, assets, now }),
+    page: {
+      title: fitTitle(
+        `${label} — ${show.title}${year && !label.includes(`(${year})`) ? ` (${year})` : ''} | ${config.siteName}`,
+        `${label} — ${show.title} | ${config.siteName}`,
+        `${label} — ${show.title}`,
+        label,
+      ),
+      description,
+      canonical: absolute(urlPath),
+      ogImage: absolute(art ? art.og : show.img ? show.img.src : siteImages.heroOg),
+      noindex: thin,
+      bodyClass: 'page-episode',
+    },
+    breadcrumb: crumbs,
+    show: { slug: show.slug, title: show.title, img: show.img, alt: show.alt },
+    episode: {
+      label,
+      art,
+      untitled: !realTitle(e.title),
+      number: e.episode_number,
+      aired,
+      facts,
+      synopsis,
+      arc: e.arc ? { title: e.arc.title, part: e.arc.part, of: e.arc.parts_planned } : null,
+      alternateTitles: (e.alternate_titles || []).map((t) => t.title).filter(Boolean),
+      genres: (e.genres || []).map((g) => ({ name: g, slug: genreSlug.get(String(g).toLowerCase()) || null })),
+      adaptations: (e.adaptations || []).map((a) => ({
+        title: a.source_title, authors: a.authors, type: a.work_type, year: a.published_year, relation: a.relation || 'adapted',
+      })),
+      remakeOf: remake(e.remake_of),
+      remakes: (e.remakes || []).map(remake),
+      cast,
+      characters,
+      crew,
+      airings: airingRows(e.airings),
+      recordings: (e.recordings || []).length,
+      onHand: (e.recordings || []).some((r) => r.on_hand),
+      sources: (e.sources || []).filter((s) => s.source || s.url),
+      prev: e._prev ? { label: episodeLabel(e._prev, serial), number: realTitle(e._prev.title) ? e._prev.episode_number : null, href: episodePath(show.slug, ref(e._prev)) } : null,
+      next: e._next ? { label: episodeLabel(e._next, serial), number: realTitle(e._next.title) ? e._next.episode_number : null, href: episodePath(show.slug, ref(e._next)) } : null,
+    },
+    jsonld: [breadcrumbLd(crumbs), episodeLd({ e, show, urlPath, label, cast, crew, description, art })],
+  };
+  await renderPage('pages/episode.njk', urlPath, context);
+  return { path: urlPath, noindex: thin, images: art ? [absolute(art.src)] : [] };
+}
+
+function episodeLd({ e, show, urlPath, label, cast, crew, description, art }) {
+  const who = (p) => ({ '@type': 'Person', name: p.name, ...(p.slug ? { url: absolute(`/people/${p.slug}/`) } : {}) });
+  const byRole = (re) => crew.filter((c) => re.test(c.role)).map(who);
+  const writers = byRole(/writer|adapt|author/i);
+  const directors = byRole(/director/i);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'RadioEpisode',
+    name: label,
+    url: absolute(urlPath),
+    description,
+    ...(e.episode_number != null ? { episodeNumber: e.episode_number } : {}),
+    ...(e.released ? { datePublished: String(e.released).slice(0, e.released_precision === 'year' ? 4 : e.released_precision === 'month' ? 7 : 10) } : {}),
+    partOfSeries: { '@type': 'RadioSeries', name: show.title, url: absolute(`/shows/${show.slug}/`) },
+    ...(art ? { image: { '@type': 'ImageObject', url: absolute(art.src), width: art.width, height: art.height, ...(art.alt ? { caption: art.alt } : {}), ...(art.credit ? { creditText: art.credit } : {}) } } : {}),
+    ...(cast.length ? { actor: cast.map(who) } : {}),
+    ...(writers.length ? { author: writers } : {}),
+    ...(directors.length ? { director: directors } : {}),
+  };
+}
