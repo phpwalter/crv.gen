@@ -87,3 +87,11 @@ test('outsideLinks: IMDb first, Wikidata labelled, photo links left out', () => 
   assert.deepEqual(out.map((l) => l.label), ['IMDb', 'Wikidata', 'Web page']);
   assert.equal(out[0].host, 'imdb.com');
 });
+
+test('foldSerials folds only serial parts', () => {
+  const ep = (id, number, date) => ({ id, number, title: 'The Vanishing Lady', role: 'Actor', characters: ['Bruce Stanley'], date, sortDate: date, precision: 'day' });
+  const eps = [ep(419, 30, '1948-02-01'), ep(420, 31, '1948-02-07')];
+  assert.equal(foldSerials(eps).length, 1);                                        // the old rule: same title folds
+  assert.equal(foldSerials(eps, { foldable: () => false }).length, 2);             // single episodes stay apart
+  assert.equal(foldSerials(eps, { foldable: () => true })[0].number, '30–31');
+});

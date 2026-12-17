@@ -85,5 +85,8 @@ export function episodeGroups(items, { all = items, hrefOf, serialHref = () => n
   return groups;
 }
 
+/** True when this episode is a part of a serial. */
+export const isSerialPart = (e) => Boolean(arcOf(e));
+
 /** True when any of a show's episodes belongs to a serial. */
 export const hasSerials = (episodes) => episodes.some((e) => arcOf(e));

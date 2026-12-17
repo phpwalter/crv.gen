@@ -77,12 +77,15 @@ export function creditsByShow(person) {
  * Serials repeat one title across many consecutive episodes ("Yolo County: Battle
  * of the Century", parts 166–183). Consecutive episodes with the same title, role
  * and characters become one row: { title, parts, number: '166–183', date: 'September 6 – 29, 1939' }.
+ * `foldable(e)` says which episodes are serial parts; others never fold, so an episode and its
+ * re-production (Escape's two "The Vanishing Lady", #30 and #31) stay two rows.
  */
-export function foldSerials(episodes) {
+export function foldSerials(episodes, { foldable = () => true } = {}) {
   const rows = [];
   for (const e of episodes) {
     const prev = rows[rows.length - 1];
     const same = prev && e.title && prev.title === e.title && prev.role === e.role
+      && foldable(e) && foldable(prev.items[prev.items.length - 1])
       && [...prev.characters].sort().join('|') === [...e.characters].sort().join('|') && (prev.creditedAs || '') === (e.creditedAs || '');
     if (same) { prev.items.push(e); continue; }
     rows.push({ ...e, items: [e] });

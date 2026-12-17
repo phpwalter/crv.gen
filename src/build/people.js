@@ -8,8 +8,8 @@ import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
 import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
-import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
-import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
+import { episodeGroups, hasSerials, isSerialPart } from '../lib/episode-groups.js';
+import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
 const CONCURRENCY = 8;
 
@@ -77,6 +77,10 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
     // The table's Character column goes, so the characters they played join the line above.
     if (g.episodes.length) {
       const showEps = (await db.showEpisodes(g.slug)) || [];
+      // Rows fold only the parts of a serial, never two single episodes that share a title.
+      const parts = new Set(showEps.filter(isSerialPart).map((e) => e.id));
+      out.rows = foldSerials(g.episodes, { foldable: (e) => parts.has(e.id) })
+        .map((r) => ({ ...r, href: episodePath(g.slug, r.ref) }));
       if (hasSerials(showEps)) {
         const ids = new Set(g.episodes.map((e) => e.id));
         out.serialGroups = episodeGroups(showEps.filter((e) => ids.has(e.id)), {
