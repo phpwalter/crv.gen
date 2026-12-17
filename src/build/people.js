@@ -7,7 +7,7 @@ import { portraitLarge } from '../images/people.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
-import { paragraphs, characterList } from '../lib/show-text.js';
+import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
 import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 import { lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
@@ -81,10 +81,13 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
         const ids = new Set(g.episodes.map((e) => e.id));
         out.serialGroups = episodeGroups(showEps.filter((e) => ids.has(e.id)), {
           all: showEps, hrefOf: (e) => episodePath(g.slug, { number: e.episode_number, title: e.title, id: e.id }),
+          dateOf: (e) => (e.released ? formatDate(e.released, e.released_precision || 'day') : null),
         });
-        if (!out.serialGroups.length) out.serialGroups = null;
+        // Only when they are in a serial: someone heard only in single episodes keeps the episode table
+        // (number, date and character on each row), even on a show that has serials.
+        if (!out.serialGroups.some((x) => x.kind === 'serial')) out.serialGroups = null;
         const played = [...new Set(g.episodes.flatMap((e) => e.characters))];
-        if (played.length) out.line = `${out.line} · as ${characterList(played)}`;
+        if (out.serialGroups && played.length) out.line = `${out.line} · as ${characterList(played)}`;
       }
     }
     groups.push(out);

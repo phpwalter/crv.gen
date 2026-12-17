@@ -38,3 +38,12 @@ test('runs and the serial check', () => {
   assert.equal(hasSerials(all), true);
   assert.equal(hasSerials([ep(9, 1, 'X', null, null)]), false);
 });
+
+test('single episodes carry their number, and a date when asked', () => {
+  const single = all.find((e) => !serialRuns(all).get(e.id));
+  const [g] = episodeGroups([single], { all, hrefOf: href, dateOf: () => 'February 1, 1948' });
+  assert.equal(g.kind, 'single');
+  assert.equal(g.number, single.episode_number);
+  assert.equal(g.date, 'February 1, 1948');
+  assert.equal(episodeGroups([single], { all, hrefOf: href })[0].date, null);   // no date unless asked
+});
