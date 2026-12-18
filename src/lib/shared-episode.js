@@ -16,7 +16,7 @@ const link = (show, ep) => ({
 
 export function sharedLinks(e) {
   const home = e.home ? link(e.home, { ...e, episode_number: e.home.episode_number }) : null;
-  const presentedAs = (e.presented_as || []).map((p) => link(p.show, { ...e, episode_number: p.episode_number }));
+  const presentedAs = (e.presented_as || []).filter((p) => p.show.slug !== e.show?.slug).map((p) => link(p.show, { ...e, episode_number: p.episode_number }));
   const others = (e.other_productions || []).map((o) => ({ ...link(o.show, o), relation: o.relation }));
   return { home, presentedAs, others };
 }
