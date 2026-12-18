@@ -22,6 +22,7 @@ test('a shared episode points home, to its number on the owning show', () => {
 
 test('the owning episode lists the shows that present it', () => {
   const { home, presentedAs } = sharedLinks({ ...wotw, episode_number: 17, home: null,
+    show: { slug: 'mercury-theatre', title: 'The Mercury Theatre on the Air' },
     presented_as: [{ show: { slug: 'war-of-worlds', title: 'The War of the Worlds' }, episode_number: 1 }] });
   assert.equal(home, null);
   assert.equal(presentedAs[0].href, '/shows/war-of-worlds/episodes/001-war-of-the-worlds/');
