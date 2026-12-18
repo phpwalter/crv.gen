@@ -18,7 +18,8 @@ import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { localDate } from '../lib/daily-pick.js';
 import { slugify } from '../lib/slug.js';
-import { castGroups, creditLine, characterList } from '../lib/show-text.js';
+import { castGroups, creditLine, characterList, formatDate } from '../lib/show-text.js';
+import { episodeArt } from '../images/episodes.js';
 import { isWriter } from '../lib/roles.js';
 import { episodeGroups as groupEpisodes } from '../lib/episode-groups.js';
 import { isNamedCharacter } from '../lib/characters.js';
@@ -216,14 +217,21 @@ export async function characterPagesByName({ db, card, feature, show, episodes, 
   if (feature?.layout !== 'adventure' || !feature.sections?.characters) return out;
   const serials = serialsOf(card, episodes);
   const chars = await characterIndex({ db, card, show, serials, people });
-  for (const c of mainCharacters(chars, serials, episodes.length)) out.set(c.name, `/shows/${card.slug}/characters/${c.slug}/`);
+  for (const c of mainCharacters(chars, serials, episodes.length, feature.characters?.main)) out.set(c.name, `/shows/${card.slug}/characters/${c.slug}/`);
   return out;
 }
 
-/** Main characters: in at least half the serials (or a quarter of the episodes, for shows without serials). */
+/**
+ * Main characters: those feature.json names (characters.main, in its order), then anyone in at least
+ * half the serials (or a quarter of the episodes, for shows without serials). Six at most.
+ */
 export function mainCharacters(chars, serials, episodeCount, prose = {}) {
-  const main = chars.filter((c) => (serials.length > 1 ? c.serials.length >= serials.length / 2 : c.count >= episodeCount / 4));
-  return main.slice(0, 6).map((c) => ({ ...c, text: prose[c.name] || '' }));
+  const named = Object.keys(prose || {});
+  const byName = new Map(chars.map((c) => [c.name, c]));
+  const first = named.map((n) => byName.get(n)).filter(Boolean);
+  const rest = chars.filter((c) => !named.includes(c.name)
+    && (serials.length > 1 ? c.serials.length >= serials.length / 2 : c.count >= episodeCount / 4));
+  return [...first, ...rest].slice(0, 6).map((c) => ({ ...c, text: (prose || {})[c.name] || '' }));
 }
 
 /** Day number in the site's time zone, for the daily rotation. */
@@ -248,6 +256,39 @@ async function people(db, card) {
 export function headerSummary(show, feature) {
   for (const t of [show?.summary, feature?.summary]) if (typeof t === 'string' && t.trim()) return t.trim();
   return null;
+}
+
+/**
+ * The featured episode for a show without serials: a different titled, surviving episode each day.
+ * Each episode's own art (its primary image); else the picture feature.json gives for that episode
+ * number (featured.images); else none.
+ */
+export function featuredPool(episodes) {
+  return [...episodes]
+    .filter((e) => realTitle(e.title) && e.survives !== false && e.kind !== 'Rehearsal')
+    .sort((a, b) => (a.episode_number ?? Infinity) - (b.episode_number ?? Infinity));
+}
+
+async function featuredEpisode({ feature, card, episodes, db, now }) {
+  const pool = featuredPool(episodes);
+  if (!pool.length) return null;
+  const e = pool[dayNumber(now) % pool.length];
+  const href = episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
+  const record = (await details(db, card.slug)).get(e.id);
+  let image = await episodeArt({ showSlug: card.slug, genreSlug: card.genre, pagePath: href, images: record?.images });
+  if (image) image = { ...image, sizes: '(max-width: 1100px) 20vw, 300px' };
+  else image = await featureImage(feature, card.slug, feature.featured?.images?.[String(e.episode_number)], `featured-${e.episode_number}`, [317, 634], '(max-width: 1100px) 20vw, 300px');
+  const playable = feature.featured?.player !== false && (await streamWorks(e.id));
+  return {
+    label: feature.featured?.label || 'Featured Episode',
+    title: realTitle(e.title),
+    href,
+    teaser: firstSentence(e.synopsis),
+    count: formatDate(e.released, e.released_precision || 'day'),
+    part1: null,
+    image,
+    player: playable ? { episodeId: e.id, apiUrl: config.player.apiUrl, key: config.player.key } : null,
+  };
 }
 
 /** Context for the adventure-layout show page. */
@@ -283,9 +324,11 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
       image: await featureImage(feature, slug, feature.featured?.image, 'featured', [317, 634], '(max-width: 1100px) 20vw, 300px'),
       player: playable ? { episodeId: part1.id, apiUrl: config.player.apiUrl, key: config.player.key } : null,
     };
+  } else {
+    featured = await featuredEpisode({ feature, card, episodes, db, now });
   }
 
-  const counts = { characters: plural(chars.length, 'character', 'characters'), stories: plural(serials.length, 'serial', 'serials'), cast: plural(performers.length, 'performer', 'performers'), writers: plural(writers, 'writer', 'writers'), crew: plural(crewCount, 'crew member', 'crew') };
+  const counts = { characters: plural(chars.length, 'character', 'characters'), stories: serials.length ? plural(serials.length, 'serial', 'serials') : plural(episodes.length, 'episode', 'episodes'), cast: plural(performers.length, 'performer', 'performers'), writers: plural(writers, 'writer', 'writers'), crew: plural(crewCount, 'crew member', 'crew') };
   const tiles = [];
   for (const key of SECTIONS) {
     if (!sec[key]?.image) continue;   // tiles need a picture; the rest are reached from the section bar
@@ -332,7 +375,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const portraits = await characterPortraits(db, card);
   const chars = (await characterIndex({ db, card, show, serials, people: await db.showPeople(slug) }))
     .map((c) => ({ ...c, portrait: portraits.get(c.id) || null }));
-  const main = new Set(mainCharacters(chars, serials, episodes.length).map((c) => c.id));
+  const main = new Set(mainCharacters(chars, serials, episodes.length, feature.characters?.main).map((c) => c.id));
   const showCrumb = { label: show.title, href: `/shows/${slug}/` };
   const pages = [];
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
@@ -359,14 +402,27 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   // ---- Stories, and a page per serial ----
   if (sec.stories) {
     const urlPath = `/shows/${slug}/stories/`;
+    const storyCards = serials.length
+      ? serials.map((s) => ({ title: s.title, href: s.href, count: s.count, teaser: s.teaser }))
+      : [...episodes].sort((a, b) => (a.episode_number ?? Infinity) - (b.episode_number ?? Infinity)).map((e) => ({
+        title: realTitle(e.title) || `Episode ${e.episode_number}`,
+        href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
+        count: formatDate(e.released, e.released_precision || 'day'),
+        teaser: firstSentence(e.synopsis),
+      }));
     await page({
       urlPath, key: 'stories',
       crumbs: [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, showCrumb, { label: sec.stories.title }],
-      title: fitTitle(`${show.title} Stories — All ${serials.length} Serials | ${config.siteName}`, `${show.title} Stories | ${config.siteName}`, `${show.title} Stories`),
-      description: `${show.title}: ${plural(serials.length, 'serial', 'serials')}, ${plural(episodes.length, 'episode', 'episodes')}. ${sec.stories.intro || ''}`,
+      title: serials.length
+        ? fitTitle(`${show.title} Stories — All ${serials.length} Serials | ${config.siteName}`, `${show.title} Stories | ${config.siteName}`, `${show.title} Stories`)
+        : fitTitle(`${show.title} Stories — All ${episodes.length} Episodes | ${config.siteName}`, `${show.title} Stories | ${config.siteName}`, `${show.title} Stories`),
+      description: serials.length
+        ? `${show.title}: ${plural(serials.length, 'serial', 'serials')}, ${plural(episodes.length, 'episode', 'episodes')}. ${sec.stories.intro || ''}`
+        : `${show.title}: ${plural(episodes.length, 'episode', 'episodes')}. ${sec.stories.intro || ''}`,
       heading: `${show.title}: ${sec.stories.title}`, intro: sec.stories.intro || '',
-      body: { kind: 'stories', serials: serials.map((s) => ({ title: s.title, href: s.href, count: s.count, teaser: s.teaser })) },
-      ld: collectionLd({ name: `${show.title}: ${sec.stories.title}`, description: sec.stories.intro || '', url: absolute(urlPath), items: serials.map((s) => ({ url: s.href, name: s.title })) }),
+      // A show without serials lists its episodes here, in the same cards.
+      body: { kind: 'stories', serials: storyCards },
+      ld: collectionLd({ name: `${show.title}: ${sec.stories.title}`, description: sec.stories.intro || '', url: absolute(urlPath), items: storyCards.map((s) => ({ url: s.href, name: s.title })) }),
     });
     for (const [i, s] of serials.entries()) {
       const parts = s.parts.map((e) => ({
