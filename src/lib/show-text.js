@@ -1,5 +1,6 @@
 // Text for show pages: dates with their precision, network runs, cast groups,
 // episode status. Pure functions, so they're easy to test.
+import { isCast, roleHeading } from './roles.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December'];
@@ -54,18 +55,18 @@ export function dateSpan(a, ap, b, bp) {
 
 /**
  * Splits /shows/{slug}/people into performers (with the characters they played)
- * and crew grouped by role ("Writer", "Director"...), each sorted by episodes.
+ * and crew grouped by role (announcers, hosts and narrators count as crew: lib/roles.js) ("Writer", "Director"...), each sorted by episodes.
  */
 export function castGroups(people) {
-  const performers = people.filter((p) => p.role.performer);
+  const performers = people.filter((p) => isCast(p.role.name, p.role.performer));
   const crew = new Map();
-  for (const p of people.filter((x) => !x.role.performer)) {
+  for (const p of people.filter((x) => !isCast(x.role.name, x.role.performer))) {
     if (!crew.has(p.role.name)) crew.set(p.role.name, []);
     crew.get(p.role.name).push(p);
   }
   return {
     performers,
-    crew: [...crew.entries()].map(([role, list]) => ({ role, people: list })),
+    crew: [...crew.entries()].map(([role, list]) => ({ role, heading: roleHeading(role, list.length), people: list })),
   };
 }
 

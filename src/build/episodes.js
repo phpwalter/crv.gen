@@ -1,5 +1,6 @@
 // Episode pages: /shows/<show>/episodes/<nnn>-<title>/ for every episode of every show.
 import { config } from '../config.js';
+import { isCast } from '../lib/roles.js';
 import { data } from '../data/index.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
@@ -103,12 +104,13 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
     })
     .sort((a, b) => (a.mentioned - b.mentioned) || (b.named - a.named));
 
-  const cast = (e.cast || []).map((c) => ({
+  // Announcers, hosts and narrators are listed with the crew on every page (lib/roles.js).
+  const cast = (e.cast || []).filter((c) => isCast(c.role, true)).map((c) => ({
     ...person(c),
     // The characters they play, linked to the character's own page where there is one.
     characters: (c.characters || []).filter((ch) => ch.name).map((ch) => ({ name: ch.name, href: characterHref(ch.character_id, { pageOnly: true }) })),
   }));
-  const crew = (e.crew || []).map(person);
+  const crew = [...(e.crew || []), ...(e.cast || []).filter((c) => !isCast(c.role, true))].map(person);
   const remake = (x) => x && ({ label: episodeLabel(x, serial), number: x.episode_number, date: formatDate(x.released, 'day'), href: episodePath(show.slug, ref(x)) });
 
   const facts = [
