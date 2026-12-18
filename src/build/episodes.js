@@ -74,7 +74,7 @@ async function characterLinks({ db, card, episodes, people }) {
   const records = new Map(episodes.map((d) => [d.episode_id, d]));
   const serials = serialsOf(card, episodes);
   const chars = characterIndexFrom({ records, card, show: await db.showDetail(card.slug), serials, people });
-  const main = new Set(mainCharacters(chars, serials, episodes.length).map((c) => c.id));
+  const main = new Set(mainCharacters(chars, serials, episodes.length, feature.characters?.main).map((c) => c.id));
   return characterLinker({ card, feature, chars, main });
 }
 

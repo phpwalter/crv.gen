@@ -51,3 +51,22 @@ test('header summary: the show record first, then feature.json', () => {
   assert.equal(headerSummary({ summary: '  ' }, {}), null);
   assert.equal(headerSummary(null, null), null);
 });
+
+import { featuredPool, mainCharacters as mainChars } from '../src/build/feature-adventure.js';
+
+test('featured pool for a show without serials: titled, surviving episodes in order', () => {
+  const pool = featuredPool([
+    { episode_number: 6, title: 'Telephone Repairman', survives: true, kind: 'Regular' },
+    { episode_number: 2, title: null, survives: null, kind: 'Regular' },
+    { episode_number: 5, title: 'The Psychiatrists', survives: true, kind: 'Regular' },
+    { episode_number: 9, title: 'Lost One', survives: false, kind: 'Regular' },
+  ]);
+  assert.deepEqual(pool.map((e) => e.episode_number), [5, 6]);
+});
+
+test('main characters: those feature.json names come first, even below the threshold', () => {
+  const chars = [{ name: 'Walk-on', count: 9, serials: [] }, { name: 'Cosmo Topper', count: 4, serials: [] }, { name: 'Marion Kerby', count: 2, serials: [] }];
+  const main = mainChars(chars, [], 15, { 'Marion Kerby': 'x', 'Cosmo Topper': 'y' });
+  assert.deepEqual(main.map((c) => c.name), ['Marion Kerby', 'Cosmo Topper', 'Walk-on']);
+  assert.equal(main[0].text, 'x');
+});
