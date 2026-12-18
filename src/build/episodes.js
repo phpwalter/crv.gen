@@ -9,6 +9,7 @@ import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
+import { sharedLinks } from '../lib/shared-episode.js';
 import { episodeArt } from '../images/episodes.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { isNamedCharacter } from '../lib/characters.js';
@@ -113,8 +114,14 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
   const crew = [...(e.crew || []), ...(e.cast || []).filter((c) => !isCast(c.role, true))].map(person);
   const remake = (x) => x && ({ label: episodeLabel(x, serial), number: x.episode_number, date: formatDate(x.released, 'day'), href: episodePath(show.slug, ref(x)) });
 
+  // One broadcast can be an episode of more than one show (The War of the Worlds = Mercury Theatre #17).
+  // The owning show's page is the canonical one.
+  const shared = sharedLinks(e);
+
   const facts = [
     e.episode_number != null && { label: 'Episode', value: `No. ${e.episode_number}` },
+    shared.home && { label: 'Also', value: `${shared.home.show} No. ${shared.home.number}`, href: shared.home.href },
+    ...shared.presentedAs.map((p) => ({ label: 'Also', value: `${p.show}${p.number != null ? ` No. ${p.number}` : ''}`, href: p.showHref })),
     aired && { label: 'First aired', value: aired },
     e.runtime_minutes && { label: 'Running time', value: `${e.runtime_minutes} minutes` },
     e.kind && e.kind !== 'Regular' && { label: 'Kind', value: e.kind },
@@ -144,7 +151,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
         label,
       ),
       description,
-      canonical: absolute(urlPath),
+      canonical: absolute(shared.home ? shared.home.href : urlPath),
       ogImage: absolute(art ? art.og : show.img ? show.img.src : siteImages.heroOg),
       noindex: thin,
       bodyClass: 'page-episode',
@@ -167,6 +174,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
       })),
       remakeOf: remake(e.remake_of),
       remakes: (e.remakes || []).map(remake),
+      otherProductions: shared.others,
       cast,
       characters,
       crew,
