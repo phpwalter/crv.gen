@@ -11,7 +11,9 @@ const wotw = {
 };
 
 test('a shared episode points home, to its number on the owning show', () => {
-  const { home, others } = sharedLinks(wotw);
+  const { home, others, presentedAs } = sharedLinks({ ...wotw,
+    presented_as: [{ show: { slug: 'war-of-worlds', title: 'The War of the Worlds' }, episode_number: 1 }] });
+  assert.deepEqual(presentedAs, []);  // never links to itself
   assert.equal(home.href, '/shows/mercury-theatre/episodes/017-war-of-the-worlds/');
   assert.equal(home.number, 17);
   assert.equal(others[0].href, '/shows/lux/episodes/910-war-of-the-worlds/');
