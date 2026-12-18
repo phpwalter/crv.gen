@@ -303,8 +303,9 @@ const pct = (n, of) => `${+(100 * n / of).toFixed(3)}%`;
 /**
  * A featured-episode panel painted by Walter: the art, plus where its picture window is.
  * `window` is the window's four corners [[x, y] x4: top-left, top-right, bottom-right, bottom-left]
- * in art pixels. The episode picture is trimmed to that shape (CSS clip-path) and turned to the
- * frame's angle, so the art itself is never changed and needs no transparency.
+ * in art pixels. The episode picture goes behind the art, turned to the frame's angle and a little
+ * larger than the window so it runs under the frame; it shows through the art's transparent window.
+ * The link over it is limited to the window (CSS clip-path). The art itself is never changed.
  */
 export function panelGeometry(window, width, height) {
   const [tl, tr, br, bl] = window;
@@ -313,7 +314,7 @@ export function panelGeometry(window, width, height) {
   const h = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]);
   const cx = (tl[0] + tr[0] + br[0] + bl[0]) / 4;
   const cy = (tl[1] + tr[1] + br[1] + bl[1]) / 4;
-  const slack = 1.03;   // a little extra so no gap shows at the window's edges
+  const slack = 1.06;   // runs under the frame, so no gap shows at the window's edges
   return {
     clip: `polygon(${window.map(([x, y]) => `${pct(x, width)} ${pct(y, height)}`).join(', ')})`,
     left: pct(cx, width), top: pct(cy, height),
