@@ -70,3 +70,13 @@ test('main characters: those feature.json names come first, even below the thres
   assert.deepEqual(main.map((c) => c.name), ['Marion Kerby', 'Cosmo Topper', 'Walk-on']);
   assert.equal(main[0].text, 'x');
 });
+
+import { panelGeometry } from '../src/build/feature-adventure.js';
+
+test('panel window: clip polygon in percent, centre, width and the frame angle', () => {
+  const g = panelGeometry([[37, 96], [832, 25], [897, 676], [88, 752]], 1974, 797);
+  assert.match(g.clip, /^polygon\(1\.874% 12\.045%, 42\.148% 3\.137%, /);
+  assert.equal(g.left, '23.48%');
+  assert.equal(g.angle, -5.1);
+  assert.equal(g.ratio, '798 / 658');
+});
