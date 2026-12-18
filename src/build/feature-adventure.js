@@ -275,20 +275,81 @@ async function featuredEpisode({ feature, card, episodes, db, now }) {
   const e = pool[dayNumber(now) % pool.length];
   const href = episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
   const record = (await details(db, card.slug)).get(e.id);
+  const spec = feature.featured || {};
+  const panel = spec.panel ? await featurePanel(feature, card.slug, spec.panel) : null;
+  const sizes = panel ? '(max-width: 900px) 42vw, 24vw' : '(max-width: 1100px) 20vw, 300px';
+  // The episode's own art; else the picture feature.json gives for its number; else the stand-in.
   let image = await episodeArt({ showSlug: card.slug, genreSlug: card.genre, pagePath: href, images: record?.images });
-  if (image) image = { ...image, sizes: '(max-width: 1100px) 20vw, 300px' };
-  else image = await featureImage(feature, card.slug, feature.featured?.images?.[String(e.episode_number)], `featured-${e.episode_number}`, [317, 634], '(max-width: 1100px) 20vw, 300px');
-  const playable = feature.featured?.player !== false && (await streamWorks(e.id));
+  if (image) image = { ...image, sizes };
+  else if (spec.images?.[String(e.episode_number)]) image = await featureImage(feature, card.slug, spec.images[String(e.episode_number)], `featured-${e.episode_number}`, [317, 634], sizes);
+  else if (spec.fallback) image = await featureImage(feature, card.slug, spec.fallback, 'featured-fallback', [400, 800], sizes);
+  const playable = spec.player !== false && (await streamWorks(e.id));
   return {
-    label: feature.featured?.label || 'Featured Episode',
+    label: spec.label || 'Featured Episode',
     title: realTitle(e.title),
     href,
     teaser: firstSentence(e.synopsis),
     count: formatDate(e.released, e.released_precision || 'day'),
+    date: formatDate(e.released, e.released_precision || 'day'),
     part1: null,
     image,
+    panel,
     player: playable ? { episodeId: e.id, apiUrl: config.player.apiUrl, key: config.player.key } : null,
   };
+}
+
+const pct = (n, of) => `${+(100 * n / of).toFixed(3)}%`;
+
+/**
+ * A featured-episode panel painted by Walter: the art, plus where its picture window is.
+ * `window` is the window's four corners [[x, y] x4: top-left, top-right, bottom-right, bottom-left]
+ * in art pixels. The episode picture is trimmed to that shape (CSS clip-path) and turned to the
+ * frame's angle, so the art itself is never changed and needs no transparency.
+ */
+export function panelGeometry(window, width, height) {
+  const [tl, tr, br, bl] = window;
+  const angle = Math.atan2(tr[1] - tl[1], tr[0] - tl[0]) * 180 / Math.PI;
+  const w = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]);
+  const h = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]);
+  const cx = (tl[0] + tr[0] + br[0] + bl[0]) / 4;
+  const cy = (tl[1] + tr[1] + br[1] + bl[1]) / 4;
+  const slack = 1.03;   // a little extra so no gap shows at the window's edges
+  return {
+    clip: `polygon(${window.map(([x, y]) => `${pct(x, width)} ${pct(y, height)}`).join(', ')})`,
+    left: pct(cx, width), top: pct(cy, height),
+    width: pct(w * slack, width), ratio: `${Math.round(w)} / ${Math.round(h)}`,
+    angle: +angle.toFixed(2),
+  };
+}
+
+async function featurePanel(feature, slug, spec) {
+  const art = await featureImage(feature, slug, { file: spec.file, alt: '' }, 'featured-panel', [987, 1974], '(max-width: 900px) 100vw, 54vw');
+  if (!art) return null;
+  // Window corners are in the art's own pixels (spec.size), not the published copy's.
+  const [w, h] = spec.size || [art.width, art.height];
+  return { art, aspect: `${w} / ${h}`, ...panelGeometry(spec.window, w, h) };
+}
+
+/**
+ * The tray: one picture with a link on each card. `links` maps a section key to its card:
+ * { center: [x, y], size: [w, h], rotate } in art pixels.
+ */
+async function featureTray(feature, slug, sec, counts) {
+  const spec = feature.tray;
+  if (!spec?.file) return null;
+  const art = await featureImage(feature, slug, { file: spec.file, alt: '' }, 'tray', [563, 1126], '(max-width: 900px) 100vw, 46vw');
+  if (!art) return null;
+  const [W, H] = spec.size || [art.width, art.height];
+  const links = Object.entries(spec.links || {}).filter(([key]) => sec[key]).map(([key, c]) => ({
+    key,
+    label: sec[key].title,
+    count: counts[key],
+    href: `/shows/${slug}/${key}/`,
+    left: pct(c.center[0] - c.size[0] / 2, W), top: pct(c.center[1] - c.size[1] / 2, H),
+    width: pct(c.size[0], W), height: pct(c.size[1], H),
+    rotate: c.rotate || 0,
+  }));
+  return { art, aspect: `${W} / ${H}`, alt: spec.alt || '', links };
 }
 
 /** Context for the adventure-layout show page. */
@@ -329,8 +390,9 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   }
 
   const counts = { characters: plural(chars.length, 'character', 'characters'), stories: serials.length ? plural(serials.length, 'serial', 'serials') : plural(episodes.length, 'episode', 'episodes'), cast: plural(performers.length, 'performer', 'performers'), writers: plural(writers, 'writer', 'writers'), crew: plural(crewCount, 'crew member', 'crew') };
+  const tray = await featureTray(feature, slug, sec, counts);
   const tiles = [];
-  for (const key of SECTIONS) {
+  for (const key of tray ? [] : SECTIONS) {
     if (!sec[key]?.image) continue;   // tiles need a picture; the rest are reached from the section bar
     tiles.push({
       key,
@@ -361,6 +423,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
     hero: await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px'),
     featured,
     tiles,
+    tray,
   };
 }
 
