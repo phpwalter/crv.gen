@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // crv.gen command line.
-//   build                full site build (static files, images, pages, robots.txt, sitemap)
+//   build                full site build (static files, images, pages, robots.txt, sitemap);
+//                        removes pages of people no longer on file
+//   people [slug …]      person pages (all, or the ones named); also removes pages of people no longer on file
 //   home                 daily rebuild: index.html picks and each genre page's "More genres"
 //   queue                process the database rebuild queue
 //   images               regenerate published images from crv.assets
@@ -61,6 +63,10 @@ const commands = {
     const peopleIndex = await buildPeopleIndex({ siteImages: images, assets });
     const personPages = await buildPersonPages({ siteImages: images, assets });
     console.log(`people   → people/ and ${personPages.length} person pages (${personPages.filter((p) => p.noindex).length} kept out of search)`);
+    const { prunePersonPages } = await import('./build/prune.js');
+    const { data } = await import('./data/index.js');
+    const pruned = await prunePersonPages({ active: (await (await data()).people()).map((p) => p.slug) });
+    if (pruned.length) console.log(`people   → removed ${pruned.length} page(s) for people no longer on file: ${pruned.join(', ')}`);
     await writeRobots();
     await writeSitemap([
       { path: '/', images: [config.siteUrl + images.hero.src] },
@@ -119,6 +125,12 @@ const commands = {
     if (!only.length) await buildPeopleIndex({ siteImages: images, assets });
     const pages = await buildPersonPages({ siteImages: images, assets, only: only.length ? only : null });
     console.log(`${pages.length} person pages rebuilt${only.length ? '' : ' and the A–Z list'}`);
+    // Pages for people no longer on file: all of them on a full run, the named ones on a named run.
+    const { prunePersonPages } = await import('./build/prune.js');
+    const { data } = await import('./data/index.js');
+    const active = (await (await data()).people()).map((p) => p.slug);
+    const pruned = await prunePersonPages({ active, only: only.length ? only : null });
+    if (pruned.length) console.log(`removed ${pruned.length} page(s) for people no longer on file: ${pruned.join(', ')}`);
   },
 
   // npm run build:episodes [-- show-slug …]: rebuild episode pages only (all shows, or the ones named).
