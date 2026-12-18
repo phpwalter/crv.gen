@@ -7,20 +7,28 @@ import { portraitThumb } from '../images/people.js';
 import { withShowCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
-import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters, principalCast } from '../lib/show-text.js';
+import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters, principalCast, staffGroups, staffLine } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
-import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf } from './feature-adventure.js';
+import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf, adventurePeoplePages } from './feature-adventure.js';
 import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
+import { isWriter } from '../lib/roles.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
 export const LINKED = Object.freeze({ people: true, episodes: true });
 
-// The show page names its principal cast (top 6 by episodes, or a serial's main cast);
-// everyone is on /shows/<slug>/cast/.
+// The show page names its principal cast (top 6 by episodes, or a serial's main cast), and its
+// top 6 writers and top 6 crew; everyone is on /shows/<slug>/cast/, /writers/ and /crew/.
+// Every show has all three sections and all three pages, even when one is empty (Walter, 2026-12-18).
 const PRINCIPAL_CAST = 6;
+const PRINCIPAL_STAFF = 6;
+export const PEOPLE_PAGES = Object.freeze({
+  cast: { title: 'Cast', full: 'Full cast', noun: ['performer', 'performers'] },
+  writers: { title: 'Writers', full: 'All writers', noun: ['writer', 'writers'] },
+  crew: { title: 'Crew', full: 'Full crew', noun: ['crew member', 'crew'] },
+});
 
 export async function buildShowIndex({ siteImages, assets, now = new Date() }) {
   const db = await data();
@@ -73,10 +81,10 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
     if (!show) continue;
     const feature = await loadFeature(card);
     pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now }));
-    // Every show's full cast; an adventure-layout show already has its own Cast page.
-    if (feature?.layout !== 'adventure') {
-      const castPage = await buildCastPage({ card, show, episodes, people, feature, db, siteImages, assets, now });
-      if (castPage) pages.push(castPage);
+    // Every show's full cast, writers and crew; an adventure-layout show makes its own where it has them.
+    const own = feature?.layout === 'adventure' ? adventurePeoplePages(feature) : new Set();
+    for (const kind of Object.keys(PEOPLE_PAGES)) {
+      if (!own.has(kind)) pages.push(await buildPeoplePage({ kind, card, show, episodes, people, feature, db, siteImages, assets, now }));
     }
     if (feature?.layout === 'adventure') pages.push(...await buildAdventurePages({ feature, card, show, episodes, db, siteImages, assets, now }));
     else if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }));
@@ -88,13 +96,19 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
   const span = yearRange(show.first_aired, show.last_aired);
-  const { performers, crew } = castGroups(people);
+  const { performers } = castGroups(people);
   const featured = [];
   // Character names link to the character's own page, for shows that have them.
   const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
   const principal = principalCast(performers, { mainPlayers: await mainPlayers({ db, card, show, episodes }), top: PRINCIPAL_CAST });
   for (const p of principal) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 3, pages) });
-  const fullCast = performers.length > principal.length ? { href: `${urlPath}cast/`, count: performers.length } : null;
+  const fullCast = { href: `${urlPath}cast/`, count: performers.length };
+  const staff = staffGroups(people);
+  const section = async (kind, list) => {
+    const featured = [];
+    for (const p of list.slice(0, PRINCIPAL_STAFF)) featured.push({ ...p, thumb: await portraitThumb(p), line: staffLine(p), as: [] });
+    return { featured, full: { href: `${urlPath}${kind}/`, count: list.length } };
+  };
   const c = show.completeness || {};
   const description = show.description || '';
 
@@ -138,7 +152,7 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
       sources: (show.sources || []).filter((s) => s.source || s.url),
       characters: show.characters || [],
     },
-    cast: { featured, full: fullCast, crew },
+    cast: { featured, full: fullCast, writers: await section('writers', staff.writers), crew: await section('crew', staff.crew), labels: PEOPLE_PAGES },
     episodes: episodes.map((e) => ({
       ...e,
       title: serial(e) || (e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null),
@@ -151,7 +165,7 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
     serialGroups: LINKED.episodes && hasSerials(episodes)
       ? episodeGroups(episodes, { hrefOf: (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) })
       : null,
-    jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, description: metaDescription })],
+    jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, people, description: metaDescription })],
   };
   // A featured show (feature/feature.json in its art folder) gets its own page design;
   // its episode list moves to /shows/<slug>/episodes/ and the category pages.
@@ -175,10 +189,18 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
   };
 }
 
-function seriesLd({ show, card, urlPath, genre, episodes, performers, description }) {
-  const actor = performers.slice(0, 10).map((p) => ({
-    '@type': 'Person', name: p.name, ...(LINKED.people ? { url: absolute(`/people/${p.slug}/`) } : {}),
-  }));
+export function seriesLd({ show, card, urlPath, genre, episodes, performers, people = [], description }) {
+  const person = (p) => ({ '@type': 'Person', name: p.name, ...(LINKED.people ? { url: absolute(`/people/${p.slug}/`) } : {}) });
+  const actor = performers.slice(0, 10).map(person);
+  // Directors, writers (author) and producers: up to 10 each, most episodes first, each person once.
+  const top = (test) => {
+    const seen = new Set();
+    return people.filter((p) => test(p.role.name)).sort((a, b) => (b.episodes || 0) - (a.episodes || 0))
+      .filter((p) => !seen.has(p.slug) && seen.add(p.slug)).slice(0, 10).map(person);
+  };
+  const director = top((r) => r === 'Director');
+  const author = top((r) => isWriter(r));
+  const producer = top((r) => r === 'Producer');
   return {
     '@context': 'https://schema.org',
     '@type': 'RadioSeries',
@@ -191,6 +213,9 @@ function seriesLd({ show, card, urlPath, genre, episodes, performers, descriptio
     ...(show.last_aired ? { endDate: String(show.last_aired).slice(0, 10) } : {}),
     ...(episodes.length ? { numberOfEpisodes: episodes.length } : {}),
     ...(actor.length ? { actor } : {}),
+    ...(director.length ? { director } : {}),
+    ...(author.length ? { author } : {}),
+    ...(producer.length ? { producer } : {}),
     ...(show.language ? { inLanguage: show.language } : {}),
     ...(show.country ? { countryOfOrigin: { '@type': 'Country', name: show.country } } : {}),
   };
@@ -210,35 +235,49 @@ async function mainPlayers({ db, card, show, episodes }) {
   return new Set(leads.flatMap((c) => c.playedBy.map((p) => p.name)));
 }
 
-/** /shows/<slug>/cast/: everyone in the cast, linked to their pages. Null with five or fewer performers. */
-async function buildCastPage({ card, show, episodes, people, feature, db, siteImages, assets, now }) {
-  const { performers } = castGroups(people);
-  if (performers.length <= PRINCIPAL_CAST) return null;
+/**
+ * /shows/<slug>/cast/, /writers/ and /crew/: everyone in that section, most episodes first, each
+ * linked to their page. Built for every show; an empty one says so and stays out of search.
+ */
+async function buildPeoplePage({ kind, card, show, episodes, people, feature, db, siteImages, assets, now }) {
+  const label = PEOPLE_PAGES[kind];
   const showPath = `/shows/${card.slug}/`;
-  const urlPath = `${showPath}cast/`;
-  const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
+  const urlPath = `${showPath}${kind}/`;
   const list = [];
-  for (const p of [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0) || String(a.name).localeCompare(b.name))) {
-    list.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 99, pages) });
+  if (kind === 'cast') {
+    const { performers } = castGroups(people);
+    const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
+    for (const p of [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0) || String(a.name).localeCompare(b.name))) {
+      list.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 99, pages) });
+    }
+  } else {
+    for (const p of staffGroups(people)[kind]) list.push({ ...p, thumb: await portraitThumb(p), line: staffLine(p), as: [] });
   }
   const span = yearRange(show.first_aired, show.last_aired);
-  const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, { label: show.title, href: showPath }, { label: 'Cast' }];
+  const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, { label: show.title, href: showPath }, { label: label.title }];
   const names = list.slice(0, 3).map((p) => p.name).join(', ');
+  const count = `${list.length} ${list.length === 1 ? label.noun[0] : label.noun[1]}`;
   const context = {
     ...baseContext({ section: 'shows', images: siteImages, assets, now }),
     page: {
-      title: fitTitle(`${show.title} Cast — ${names} and More | ${config.siteName}`, `${show.title} Cast | ${config.siteName}`, `${show.title} Cast`),
-      description: fitDescription(`The full cast of ${show.title}${span ? ` (${span})` : ''}: ${list.length} performers, led by ${names}, with the characters they played and their episodes.`),
+      title: names
+        ? fitTitle(`${show.title} ${label.title} — ${names} and More | ${config.siteName}`, `${show.title} ${label.title} | ${config.siteName}`, `${show.title} ${label.title}`)
+        : fitTitle(`${show.title} ${label.title} | ${config.siteName}`, `${show.title} ${label.title}`),
+      description: fitDescription(list.length
+        ? `${label.title} of ${show.title}${span ? ` (${span})` : ''}: ${count}, led by ${names}, with their episodes.`
+        : `${label.title} of ${show.title}${span ? ` (${span})` : ''}: none recorded yet.`),
       canonical: absolute(urlPath),
       ogImage: absolute(card.img ? card.img.src : siteImages.heroOg),
-      bodyClass: 'page-show page-cast',
+      noindex: list.length === 0,
+      bodyClass: `page-show page-cast page-${kind}`,
     },
     breadcrumb: crumbs,
     linked: LINKED,
     show: { ...card, title: show.title, href: showPath },
+    list: { kind, title: label.title, heading: label.full, count },
     cast: list,
     jsonld: [breadcrumbLd(crumbs)],
   };
   await renderPage('pages/show-cast.njk', urlPath, context);
-  return { path: urlPath, noindex: false, images: [] };
+  return { path: urlPath, noindex: list.length === 0, images: [] };
 }

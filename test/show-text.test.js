@@ -88,3 +88,19 @@ test('principalCast: a serial\'s main cast, otherwise the top six by episodes', 
   assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['Nobody']) }).length, 6);   // no match: top six
   assert.deepEqual(principalCast(cast, { mainPlayers: new Set() }).length, 6);
 });
+
+import { staffGroups, staffLine } from '../src/lib/show-text.js';
+
+test('writers and crew: one entry per person, writers apart from crew, busiest first', () => {
+  const r = (id, name, role, ep, performer = false) => ({ id, name, role: { code: role.toLowerCase(), name: role, performer }, episodes: ep, years: { first: 1945, last: 1946 + id } });
+  const { writers, crew } = staffGroups([
+    r(1, 'Dir Prod', 'Director', 120), r(1, 'Dir Prod', 'Producer', 80), r(2, 'Wri', 'Writer', 40),
+    r(3, 'Ad', 'Adapted by', 50), r(4, 'Auth', 'Original Author', 3), r(5, 'Ann', 'Announcer', 90, true), r(6, 'Act', 'Actor', 99, true),
+  ]);
+  assert.deepEqual(writers.map((p) => p.name), ['Ad', 'Wri', 'Auth']);
+  assert.deepEqual(crew.map((p) => p.name), ['Dir Prod', 'Ann']);
+  assert.equal(crew[0].role.name, 'Director, Producer');
+  assert.equal(crew[0].episodes, 120);
+  assert.equal(staffLine(crew[0]), '120 episodes as Director, 80 as Producer · 1945–1947');
+  assert.equal(staffLine(writers[1]), '40 episodes · 1945–1948');
+});

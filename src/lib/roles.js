@@ -15,3 +15,7 @@ export function roleHeading(role, count) {
   if (count <= 1 || PLURAL[role]) return PLURAL[role] || role;
   return `${role}s`;
 }
+
+/** Roles in a show's Writers section; every other non-cast credit is Crew (Walter, 2026-12-18). */
+export const WRITER_ROLES = new Set(['Writer', 'Adapted by', 'Original Author']);
+export const isWriter = (roleName) => WRITER_ROLES.has(roleName);
