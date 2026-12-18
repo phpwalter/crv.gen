@@ -21,6 +21,9 @@ export function lifeLine(p) {
   ].filter(Boolean).join(' · ');
 }
 
+const ROLE_ORDER = ['Actor', 'Narrator', 'Host', 'Announcer', 'Writer', 'Adapted by', 'Director', 'Producer', 'Music', 'Sound Effects', 'Original Author'];
+function roleRank(role) { const i = ROLE_ORDER.indexOf(role); return i < 0 ? ROLE_ORDER.length : i; }
+
 /**
  * Episode and show credits grouped by show, oldest show first:
  * [{ slug, title, roles: ['Actor'], episodes: [...], first, last, showCredit }]
@@ -37,26 +40,38 @@ export function creditsByShow(person) {
     s.showCredit = true;
     s.years.push(year(c.start), year(c.end));
   }
+  // One entry per episode: someone credited twice on an episode (Director and Producer) gets one
+  // row with both credits stacked, so every page counts and lists the episode once.
+  const byEpisode = new Map();
   for (const c of person.episode_credits || []) {
     const s = get(c.show_slug, c.show);
     s.roles.add(c.role);
     s.years.push(year(c.released));
-    s.episodes.push({
+    const credit = { role: c.role, performer: Boolean(c.is_performer), characters: (c.characters || []).filter(Boolean), creditedAs: c.credited_as || null };
+    const key = `${c.show_slug}\u0000${c.episode_id}`;
+    if (byEpisode.has(key)) { byEpisode.get(key).credits.push(credit); continue; }
+    const e = {
       id: c.episode_id,
       number: c.number,
       title: c.title && c.title.toLowerCase() !== 'unknown' ? c.title : null,
       date: formatDate(c.released, c.released_precision || 'day'),
       sortDate: c.released || '9999',
       precision: c.released_precision || 'day',
-      role: c.role,
-      performer: c.is_performer,
-      characters: (c.characters || []).filter(Boolean),
-      creditedAs: c.credited_as,
-    });
+      credits: [credit],
+    };
+    byEpisode.set(key, e);
+    s.episodes.push(e);
+  }
+  for (const e of byEpisode.values()) {
+    e.credits.sort((a, b) => roleRank(a.role) - roleRank(b.role));
+    e.role = e.credits.map((x) => x.role).join(' / ');            // what serial parts must share to fold
+    e.performer = e.credits.some((x) => x.performer);
+    e.characters = [...new Set(e.credits.flatMap((x) => x.characters))];
+    e.creditedAs = e.credits.find((x) => x.creditedAs)?.creditedAs || null;
   }
   return [...shows.values()].map((s) => {
     const ys = s.years.filter(Boolean);
-    const roles = [...s.roles];
+    const roles = [...s.roles].sort((a, b) => roleRank(a) - roleRank(b));
     s.episodes.sort((a, b) => a.sortDate.localeCompare(b.sortDate) || (a.number ?? 0) - (b.number ?? 0));
     const rows = foldSerials(s.episodes);
     return {

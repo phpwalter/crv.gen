@@ -29,11 +29,11 @@ test('network run lines', () => {
   assert.equal(dateSpan('1939-09-06', 'day', '1939-09-29', 'day'), 'September 6–29, 1939');
 });
 
-test('cast groups: performers, then crew by role', () => {
+test('cast groups: performers, then crew by role; announcers, hosts and narrators are crew', () => {
   const p = (name, code, performer, episodes) => ({ name, role: { code, name: code[0].toUpperCase() + code.slice(1), performer }, episodes });
-  const { performers, crew } = castGroups([p('A', 'actor', true, 9), p('W', 'writer', false, 5), p('B', 'narrator', true, 2), p('X', 'writer', false, 1), p('D', 'director', false, 3)]);
-  assert.deepEqual(performers.map((x) => x.name), ['A', 'B']);
-  assert.deepEqual(crew.map((g) => [g.role, g.people.map((x) => x.name)]), [['Writer', ['W', 'X']], ['Director', ['D']]]);
+  const { performers, crew } = castGroups([p('A', 'actor', true, 9), p('W', 'writer', false, 5), p('B', 'narrator', true, 2), p('X', 'writer', false, 1), p('D', 'director', false, 3), p('M', 'music', false, 4), p('N', 'music', false, 1)]);
+  assert.deepEqual(performers.map((x) => x.name), ['A']);
+  assert.deepEqual(crew.map((g) => [g.heading, g.people.map((x) => x.name)]), [['Writers', ['W', 'X']], ['Narrator', ['B']], ['Director', ['D']], ['Music', ['M', 'N']]]);
 });
 
 test('credit lines', () => {

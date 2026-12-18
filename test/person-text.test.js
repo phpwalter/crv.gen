@@ -95,3 +95,15 @@ test('foldSerials folds only serial parts', () => {
   assert.equal(foldSerials(eps, { foldable: () => false }).length, 2);             // single episodes stay apart
   assert.equal(foldSerials(eps, { foldable: () => true })[0].number, '30–31');
 });
+
+test('two credits on one episode make one row with both credits, ordered by role', () => {
+  const ep = (role, is_performer = false, characters = null) => ({ episode_id: 5, show_slug: 'rocky-jordan', show: 'Rocky Jordan', number: 1, title: 'The Bartered Bridegroom', released: '1948-10-31', released_precision: 'day', role, is_performer, characters });
+  const g = creditsByShow({ episode_credits: [ep('Producer'), ep('Director'), ep('Actor', true, ['Sam'])] });
+  assert.equal(g[0].episodes.length, 1);
+  assert.deepEqual(g[0].episodes[0].credits.map((c) => c.role), ['Actor', 'Director', 'Producer']);
+  assert.deepEqual(g[0].episodes[0].characters, ['Sam']);
+  assert.deepEqual(g[0].roles, ['Actor', 'Director', 'Producer']);
+  assert.equal(showCreditLine(g[0]), 'Actor, Director, Producer · 1 episode · 1948');
+  assert.equal(creditTotals(g).episodes, 1);
+  assert.equal(g[0].rows.length, 1);
+});
