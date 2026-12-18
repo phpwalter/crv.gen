@@ -18,9 +18,9 @@ import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 // so the site never links to a page that isn't there.
 export const LINKED = Object.freeze({ people: true, episodes: true });
 
-// The show page names its principal cast (top 5 by episodes, or a serial's main cast);
+// The show page names its principal cast (top 6 by episodes, or a serial's main cast);
 // everyone is on /shows/<slug>/cast/.
-const PRINCIPAL_CAST = 5;
+const PRINCIPAL_CAST = 6;
 
 export async function buildShowIndex({ siteImages, assets, now = new Date() }) {
   const db = await data();

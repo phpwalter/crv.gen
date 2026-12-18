@@ -75,7 +75,7 @@ export function castGroups(people) {
  * characters (`mainPlayers`, by name); any other show gets its top `top` performers by episodes.
  * A serial whose main characters have no credited players falls back to the top `top` too.
  */
-export function principalCast(performers, { mainPlayers = null, top = 5 } = {}) {
+export function principalCast(performers, { mainPlayers = null, top = 6 } = {}) {
   const byEpisodes = [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0));
   if (mainPlayers && mainPlayers.size) {
     const main = byEpisodes.filter((p) => mainPlayers.has(p.name));

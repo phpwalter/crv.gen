@@ -80,11 +80,11 @@ test('castCharacters links names that have a page and counts the rest', () => {
   assert.deepEqual(castCharacters(null), { as: [], asMore: 0 });
 });
 
-test('principalCast: a serial\'s main cast, otherwise the top five by episodes', () => {
+test('principalCast: a serial\'s main cast, otherwise the top six by episodes', () => {
   const p = (name, episodes) => ({ name, episodes });
   const cast = [p('A', 3), p('B', 90), p('C', 40), p('D', 12), p('E', 7), p('F', 1), p('G', 55)];
-  assert.deepEqual(principalCast(cast).map((x) => x.name), ['B', 'G', 'C', 'D', 'E']);
+  assert.deepEqual(principalCast(cast).map((x) => x.name), ['B', 'G', 'C', 'D', 'E', 'A']);
   assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['C', 'A']) }).map((x) => x.name), ['C', 'A']);
-  assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['Nobody']) }).length, 5);   // no match: top five
-  assert.deepEqual(principalCast(cast, { mainPlayers: new Set() }).length, 5);
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set(['Nobody']) }).length, 6);   // no match: top six
+  assert.deepEqual(principalCast(cast, { mainPlayers: new Set() }).length, 6);
 });
