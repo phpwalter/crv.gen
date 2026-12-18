@@ -19,6 +19,7 @@ import { serialTitles } from '../lib/episode-title.js';
 import { localDate } from '../lib/daily-pick.js';
 import { slugify } from '../lib/slug.js';
 import { castGroups, creditLine, characterList } from '../lib/show-text.js';
+import { isWriter } from '../lib/roles.js';
 import { episodeGroups as groupEpisodes } from '../lib/episode-groups.js';
 import { isNamedCharacter } from '../lib/characters.js';
 import { baseContext, absolute } from '../render/context.js';
@@ -26,7 +27,20 @@ import { renderPage } from '../render/env.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
-const SECTIONS = ['stories', 'characters', 'cast', 'writers'];
+const SECTIONS = ['stories', 'characters', 'cast', 'writers', 'crew'];
+
+// Writers and Crew are separate (Walter, 2026-12-18): a show with a Writers section gets a Crew one too.
+function sectionsOf(feature) {
+  const sec = { ...(feature.sections || {}) };
+  if (sec.writers && !sec.crew) sec.crew = { title: 'Crew', intro: '' };
+  return sec;
+}
+
+/** The people pages (cast, writers, crew) an adventure-layout show builds itself. */
+export function adventurePeoplePages(feature) {
+  const sec = sectionsOf(feature);
+  return new Set(['cast', 'writers', 'crew'].filter((k) => sec[k]));
+}
 const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? String(t) : null);
 // Titles and initials that end in a period without ending the sentence ("Dr. Hans Gunther").
 const ABBREV = /(?:^|\s)(?:Dr|Mr|Mrs|Ms|Prof|Capt|Col|Gen|Lt|Sgt|St|Jr|Sr|Mt|No|vs|etc|[A-Z])\.$/;
@@ -242,8 +256,9 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   const episodes = await withSynopses(db, slug, list);
   const serials = serialsOf(card, episodes);
   const { performers, crew } = await people(db, card);
-  const writers = crew.reduce((n, g) => n + g.people.length, 0);
-  const sec = feature.sections || {};
+  const writers = crew.filter((g) => isWriter(g.role)).reduce((n, g) => n + g.people.length, 0);
+  const crewCount = crew.filter((g) => !isWriter(g.role)).reduce((n, g) => n + g.people.length, 0);
+  const sec = sectionsOf(feature);
   const show = await db.showDetail(slug);
   const allPeople = await db.showPeople(slug);
   const chars = await characterIndex({ db, card, show, serials, people: allPeople });
@@ -270,7 +285,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
     };
   }
 
-  const counts = { characters: plural(chars.length, 'character', 'characters'), stories: plural(serials.length, 'serial', 'serials'), cast: plural(performers.length, 'performer', 'performers'), writers: plural(writers, 'writer', 'writers') };
+  const counts = { characters: plural(chars.length, 'character', 'characters'), stories: plural(serials.length, 'serial', 'serials'), cast: plural(performers.length, 'performer', 'performers'), writers: plural(writers, 'writer', 'writers'), crew: plural(crewCount, 'crew member', 'crew') };
   const tiles = [];
   for (const key of SECTIONS) {
     if (!sec[key]?.image) continue;   // tiles need a picture; the rest are reached from the section bar
@@ -310,7 +325,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
 export async function buildAdventurePages({ feature, card, show, episodes: list, db, siteImages, assets, now }) {
   const slug = card.slug;
   const episodes = await withSynopses(db, slug, list);
-  const sec = feature.sections || {};
+  const sec = sectionsOf(feature);
   const serials = serialsOf(card, episodes);
   const serial = serialTitles(episodes);
   const { performers, crew } = await people(db, card);
@@ -452,16 +467,29 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
     });
   }
 
-  // ---- Writers (and any other crew) ----
+  // ---- Writers, then Crew (everyone else behind the microphone) ----
+  const writerGroups = crew.filter((g) => isWriter(g.role));
+  const crewGroups = crew.filter((g) => !isWriter(g.role));
   if (sec.writers) {
-    const names = crew.flatMap((g) => g.people.map((p) => p.name));
+    const names = writerGroups.flatMap((g) => g.people.map((p) => p.name));
     await page({
       urlPath: `/shows/${slug}/writers/`, key: 'writers',
       crumbs: [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, showCrumb, { label: sec.writers.title }],
-      title: fitTitle(`${show.title} Writers and Crew | ${config.siteName}`, `${show.title} Writers | ${config.siteName}`, `${show.title} Writers`),
-      description: `Who wrote ${show.title}: ${names.join(', ') || 'writers and crew'}. ${sec.writers.intro || ''}`,
+      title: fitTitle(`${show.title} Writers | ${config.siteName}`, `${show.title} Writers`),
+      description: `Who wrote ${show.title}: ${[...new Set(names)].join(', ') || 'none recorded yet'}. ${sec.writers.intro || ''}`,
       heading: `${show.title}: ${sec.writers.title}`, intro: sec.writers.intro || '',
-      body: { kind: 'people', groups: crew },
+      body: { kind: 'people', groups: writerGroups },
+    });
+  }
+  if (sec.crew) {
+    const names = crewGroups.flatMap((g) => g.people.map((p) => p.name));
+    await page({
+      urlPath: `/shows/${slug}/crew/`, key: 'crew',
+      crumbs: [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, showCrumb, { label: sec.crew.title }],
+      title: fitTitle(`${show.title} Crew — Directors, Producers, Music | ${config.siteName}`, `${show.title} Crew | ${config.siteName}`, `${show.title} Crew`),
+      description: `The crew of ${show.title}: ${[...new Set(names)].join(', ') || 'none recorded yet'}. ${sec.crew.intro || ''}`,
+      heading: `${show.title}: ${sec.crew.title}`, intro: sec.crew.intro || '',
+      body: { kind: 'people', groups: crewGroups },
     });
   }
   return pages;

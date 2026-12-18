@@ -1,6 +1,6 @@
 // Text for show pages: dates with their precision, network runs, cast groups,
 // episode status. Pure functions, so they're easy to test.
-import { isCast, roleHeading } from './roles.js';
+import { isCast, isWriter, roleHeading } from './roles.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December'];
@@ -68,6 +68,53 @@ export function castGroups(people) {
     performers,
     crew: [...crew.entries()].map(([role, list]) => ({ role, heading: roleHeading(role, list.length), people: list })),
   };
+}
+
+/**
+ * A show's Writers and Crew: one entry per person (a director-producer is listed once), with
+ * `roles` [{ code, name, episodes }] busiest first, `role` naming them all ("Director, Producer"),
+ * `episodes` their busiest role's count and `years` across all of them. Most episodes first.
+ */
+export function staffGroups(people) {
+  const staff = people.filter((p) => !isCast(p.role.name, p.role.performer));
+  return {
+    writers: byPerson(staff.filter((p) => isWriter(p.role.name))),
+    crew: byPerson(staff.filter((p) => !isWriter(p.role.name))),
+  };
+}
+
+function byPerson(list) {
+  const by = new Map();
+  for (const p of list) {
+    const key = p.id ?? p.slug ?? p.name;
+    let m = by.get(key);
+    if (!m) by.set(key, (m = { ...p, roles: [], episodes: 0, years: null }));
+    m.roles.push({ code: p.role.code, name: p.role.name, episodes: p.episodes || 0 });
+    m.episodes = Math.max(m.episodes, p.episodes || 0);
+    m.show_credit = m.show_credit || p.show_credit;
+    const y = p.years;
+    if (y && y.first != null) {
+      m.years = m.years
+        ? { first: Math.min(m.years.first, y.first), last: Math.max(m.years.last, y.last ?? y.first) }
+        : { first: y.first, last: y.last ?? y.first };
+    }
+  }
+  const out = [...by.values()];
+  for (const m of out) {
+    m.roles.sort((a, b) => b.episodes - a.episodes);
+    m.role = { code: m.roles.map((r) => r.code).join(','), name: m.roles.map((r) => r.name).join(', '), performer: false };
+  }
+  return out.sort((a, b) => b.episodes - a.episodes || String(a.sort_name || a.name).localeCompare(String(b.sort_name || b.name)));
+}
+
+/** "120 episodes as Director, 80 as Producer · 1945–1949"; one role reads as creditLine. */
+export function staffLine(p) {
+  const counts = new Set((p.roles || []).map((r) => r.episodes));
+  if (!p.roles || p.roles.length < 2 || counts.size < 2) return creditLine(p);
+  const [first, ...rest] = p.roles;
+  const eps = [`${first.episodes} ${first.episodes === 1 ? 'episode' : 'episodes'} as ${first.name}`, ...rest.map((r) => `${r.episodes} as ${r.name}`)].join(', ');
+  const yrs = p.years ? (p.years.first === p.years.last ? String(p.years.first) : `${p.years.first}–${p.years.last}`) : '';
+  return [eps, yrs].filter(Boolean).join(' · ');
 }
 
 /**
