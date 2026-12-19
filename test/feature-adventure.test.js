@@ -45,9 +45,9 @@ test('character index counts each actor, and appearances with no one credited', 
   assert.equal(link(7, { pageOnly: true }), null);
 });
 
-test('header summary: the show record first, then feature.json', () => {
+test('header summary: only the show record (crv.show.summary), never feature.json', () => {
   assert.equal(headerSummary({ summary: ' From the database. ' }, { summary: 'From the file.' }), 'From the database.');
-  assert.equal(headerSummary({ summary: null }, { summary: 'From the file.' }), 'From the file.');
+  assert.equal(headerSummary({ summary: null }, { summary: 'From the file.' }), null);
   assert.equal(headerSummary({ summary: '  ' }, {}), null);
   assert.equal(headerSummary(null, null), null);
 });
@@ -64,11 +64,15 @@ test('featured pool for a show without serials: titled, surviving episodes in or
   assert.deepEqual(pool.map((e) => e.episode_number), [5, 6]);
 });
 
-test('main characters: those feature.json names come first, even below the threshold', () => {
-  const chars = [{ name: 'Walk-on', count: 9, serials: [] }, { name: 'Cosmo Topper', count: 4, serials: [] }, { name: 'Marion Kerby', count: 2, serials: [] }];
-  const main = mainChars(chars, [], 15, { 'Marion Kerby': 'x', 'Cosmo Topper': 'y' });
-  assert.deepEqual(main.map((c) => c.name), ['Marion Kerby', 'Cosmo Topper', 'Walk-on']);
-  assert.equal(main[0].text, 'x');
+test('main characters: those the database marks main come first, even below the threshold', () => {
+  const chars = [
+    { name: 'Walk-on', count: 9, serials: [], note: '' },
+    { name: 'Cosmo Topper', count: 4, serials: [], isMain: true, note: 'y' },
+    { name: 'Marion Kerby', count: 2, serials: [], isMain: true, note: 'x' },
+  ];
+  const main = mainChars(chars, [], 15);
+  assert.deepEqual(main.map((c) => c.name), ['Cosmo Topper', 'Marion Kerby', 'Walk-on']);
+  assert.equal(main[1].text, 'x');
 });
 
 import { panelGeometry } from '../src/build/feature-adventure.js';
