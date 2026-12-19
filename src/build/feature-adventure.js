@@ -277,7 +277,7 @@ async function featuredEpisode({ feature, card, episodes, db, now }) {
   const record = (await details(db, card.slug)).get(e.id);
   const spec = feature.featured || {};
   const panel = spec.panel ? await featurePanel(feature, card.slug, spec.panel) : null;
-  const sizes = panel ? '(max-width: 900px) 42vw, 24vw' : '(max-width: 1100px) 20vw, 300px';
+  const sizes = feature.board ? '(max-width: 900px) 28vw, 340px' : panel ? '(max-width: 900px) 42vw, 24vw' : '(max-width: 1100px) 20vw, 300px';
   // The episode's own art; else the picture feature.json gives for its number; else the stand-in.
   let image = await episodeArt({ showSlug: card.slug, genreSlug: card.genre, pagePath: href, images: record?.images });
   if (image) image = { ...image, sizes };
@@ -332,6 +332,39 @@ async function featurePanel(feature, slug, spec) {
 }
 
 /**
+ * The board: one painted panel holding both the featured episode and the section cards (Bold Venture).
+ * feature.json board: { file, size: [w, h], window: corners of the transparent picture window,
+ * text: [left, top, width, height] where the title, date and player go, links: as for the tray }.
+ */
+async function featureBoard(feature, slug, sec, counts) {
+  const spec = feature.board;
+  if (!spec?.file) return null;
+  const art = await featureImage(feature, slug, { file: spec.file, alt: '' }, 'board', [804, 1607], '(max-width: 900px) 100vw, 1240px');
+  if (!art) return null;
+  const [W, H] = spec.size || [art.width, art.height];
+  const [tl, tt, tw, th] = spec.text;
+  return {
+    art,
+    aspect: `${W} / ${H}`,
+    ...panelGeometry(spec.window, W, H),
+    text: { left: pct(tl, W), top: pct(tt, H), width: pct(tw, W), height: pct(th, H) },
+    links: trayLinks(spec.links, sec, counts, slug, W, H),
+  };
+}
+
+function trayLinks(links, sec, counts, slug, W, H) {
+  return Object.entries(links || {}).filter(([key]) => sec[key]).map(([key, c]) => ({
+    key,
+    label: sec[key].title,
+    count: counts[key],
+    href: `/shows/${slug}/${key}/`,
+    left: pct(c.center[0] - c.size[0] / 2, W), top: pct(c.center[1] - c.size[1] / 2, H),
+    width: pct(c.size[0], W), height: pct(c.size[1], H),
+    rotate: c.rotate || 0,
+  }));
+}
+
+/**
  * The tray: one picture with a link on each card. `links` maps a section key to its card:
  * { center: [x, y], size: [w, h], rotate } in art pixels.
  */
@@ -341,15 +374,7 @@ async function featureTray(feature, slug, sec, counts) {
   const art = await featureImage(feature, slug, { file: spec.file, alt: '' }, 'tray', [563, 1126], '(max-width: 900px) 100vw, 46vw');
   if (!art) return null;
   const [W, H] = spec.size || [art.width, art.height];
-  const links = Object.entries(spec.links || {}).filter(([key]) => sec[key]).map(([key, c]) => ({
-    key,
-    label: sec[key].title,
-    count: counts[key],
-    href: `/shows/${slug}/${key}/`,
-    left: pct(c.center[0] - c.size[0] / 2, W), top: pct(c.center[1] - c.size[1] / 2, H),
-    width: pct(c.size[0], W), height: pct(c.size[1], H),
-    rotate: c.rotate || 0,
-  }));
+  const links = trayLinks(spec.links, sec, counts, slug, W, H);
   return { art, aspect: `${W} / ${H}`, alt: spec.alt || '', links };
 }
 
@@ -391,9 +416,10 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   }
 
   const counts = { characters: plural(chars.length, 'character', 'characters'), stories: serials.length ? plural(serials.length, 'serial', 'serials') : plural(episodes.length, 'episode', 'episodes'), cast: plural(performers.length, 'performer', 'performers'), writers: plural(writers, 'writer', 'writers'), crew: plural(crewCount, 'crew member', 'crew') };
-  const tray = await featureTray(feature, slug, sec, counts);
+  const board = await featureBoard(feature, slug, sec, counts);
+  const tray = board ? null : await featureTray(feature, slug, sec, counts);
   const tiles = [];
-  for (const key of tray ? [] : SECTIONS) {
+  for (const key of tray || board ? [] : SECTIONS) {
     if (!sec[key]?.image) continue;   // tiles need a picture; the rest are reached from the section bar
     tiles.push({
       key,
@@ -425,6 +451,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
     featured,
     tiles,
     tray,
+    board,
   };
 }
 
