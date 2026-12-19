@@ -107,6 +107,7 @@ async function withSynopses(db, slug, episodes) {
  */
 export function characterIndexFrom({ records, card, show, serials, people }) {
   const notes = new Map((show.characters || []).map((c) => [c.character_id, c.description || '']));
+  const leads = new Set((show.characters || []).filter((c) => c.is_main).map((c) => c.character_id));
   const slugOf = new Map(people.map((p) => [p.person_id ?? p.id, p.slug]));
   const serialOf = new Map();
   for (const s of serials) for (const e of s.parts) serialOf.set(e.id, s);
@@ -117,7 +118,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
       const name = c.character_name || c.name;
       if (!c.character_id || !isNamedCharacter(name)) continue;
       if (!chars.has(c.character_id)) {
-        chars.set(c.character_id, { id: c.character_id, name, anchor: `c${c.character_id}`, note: notes.get(c.character_id) || '', episodes: new Map(), appears: 0, serials: new Map(), playedBy: new Map(), uncredited: 0 });
+        chars.set(c.character_id, { id: c.character_id, name, anchor: `c${c.character_id}`, note: notes.get(c.character_id) || '', isMain: leads.has(c.character_id), episodes: new Map(), appears: 0, serials: new Map(), playedBy: new Map(), uncredited: 0 });
       }
       const x = chars.get(c.character_id);
       const s = serialOf.get(id);
@@ -217,21 +218,20 @@ export async function characterPagesByName({ db, card, feature, show, episodes, 
   if (feature?.layout !== 'adventure' || !feature.sections?.characters) return out;
   const serials = serialsOf(card, episodes);
   const chars = await characterIndex({ db, card, show, serials, people });
-  for (const c of mainCharacters(chars, serials, episodes.length, feature.characters?.main)) out.set(c.name, `/shows/${card.slug}/characters/${c.slug}/`);
+  for (const c of mainCharacters(chars, serials, episodes.length)) out.set(c.name, `/shows/${card.slug}/characters/${c.slug}/`);
   return out;
 }
 
 /**
- * Main characters: those feature.json names (characters.main, in its order), then anyone in at least
- * half the serials (or a quarter of the episodes, for shows without serials). Six at most.
+ * Main characters: those the database marks as main (crv.show_character.is_main), then anyone in at
+ * least half the serials (or a quarter of the episodes, for shows without serials). Six at most.
+ * Each carries its description from the database as `text`.
  */
-export function mainCharacters(chars, serials, episodeCount, prose = {}) {
-  const named = Object.keys(prose || {});
-  const byName = new Map(chars.map((c) => [c.name, c]));
-  const first = named.map((n) => byName.get(n)).filter(Boolean);
-  const rest = chars.filter((c) => !named.includes(c.name)
+export function mainCharacters(chars, serials, episodeCount) {
+  const first = chars.filter((c) => c.isMain);
+  const rest = chars.filter((c) => !c.isMain
     && (serials.length > 1 ? c.serials.length >= serials.length / 2 : c.count >= episodeCount / 4));
-  return [...first, ...rest].slice(0, 6).map((c) => ({ ...c, text: (prose || {})[c.name] || '' }));
+  return [...first, ...rest].slice(0, 6).map((c) => ({ ...c, text: c.note || '' }));
 }
 
 /** Day number in the site's time zone, for the daily rotation. */
@@ -252,9 +252,9 @@ async function people(db, card) {
   };
 }
 
-/** The header summary: the show record's, else feature.json's, else null. */
+/** The header summary: the show record's (crv.show.summary), else null. */
 export function headerSummary(show, feature) {
-  for (const t of [show?.summary, feature?.summary]) if (typeof t === 'string' && t.trim()) return t.trim();
+  if (typeof show?.summary === 'string' && show.summary.trim()) return show.summary.trim();
   return null;
 }
 
@@ -438,11 +438,11 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
     layout: 'adventure',
     theme: feature.theme || 'jungle',
     // Written for the space beside the header art; the full description then stays whole below.
-    // The show record's summary (crv.show.summary); feature.json's only as a fallback.
+    // The show record's summary (crv.show.summary).
     summary: headerSummary(show, feature),
     episodeGroups,
     characters: {
-      main: mainCharacters(chars, serials, episodes.length, feature.characters?.main)
+      main: mainCharacters(chars, serials, episodes.length)
         .map((c) => ({ ...c, portrait: portraits.get(c.id) || null, href: sec.characters ? `/shows/${slug}/characters/${c.slug}/` : null })),
       total: chars.length,
       href: sec.characters ? `/shows/${slug}/characters/` : null,
@@ -466,7 +466,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const portraits = await characterPortraits(db, card);
   const chars = (await characterIndex({ db, card, show, serials, people: await db.showPeople(slug) }))
     .map((c) => ({ ...c, portrait: portraits.get(c.id) || null }));
-  const main = new Set(mainCharacters(chars, serials, episodes.length, feature.characters?.main).map((c) => c.id));
+  const main = new Set(mainCharacters(chars, serials, episodes.length).map((c) => c.id));
   const showCrumb = { label: show.title, href: `/shows/${slug}/` };
   const pages = [];
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
@@ -545,7 +545,6 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   // ---- Characters: the main ones first, then everyone named, by serial of first appearance ----
   if (sec.characters) {
     const urlPath = `/shows/${slug}/characters/`;
-    const prose = feature.characters?.main || {};
     // Each character's episodes, by serial, in the show page's layout (only the parts they are in).
     const withGroups = (c) => {
       const ids = new Set(c.episodes.map((e) => e.id));
@@ -557,7 +556,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
         }),
       };
     };
-    const mainList = chars.filter((c) => main.has(c.id)).map((c) => withGroups({ ...c, text: prose[c.name] || '', href: `${urlPath}${c.slug}/` }));
+    const mainList = chars.filter((c) => main.has(c.id)).map((c) => withGroups({ ...c, text: c.note || '', href: `${urlPath}${c.slug}/` }));
     const rest = chars.filter((c) => !main.has(c.id)).map(withGroups);
     const groups = serials.map((x) => ({
       title: x.title, href: x.href,

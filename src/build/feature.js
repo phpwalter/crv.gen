@@ -168,7 +168,7 @@ export async function featureContext({ feature, card, episodes, now }) {
     hero: {
       mic: await sized(hero.mic, 'mic', [300, 602], '(max-width: 1100px) 26vw, 380px'),
       title: await sized(hero.title, 'title', [387], '(max-width: 1100px) 34vw, 420px'),
-      intro: show?.summary || hero.intro || '',   // the show's summary; feature.json's intro only as a fallback
+      intro: show?.summary || '',   // the show's summary (crv.show.summary)
     },
     welcome: {
       art: await sized(welcome.art, 'welcome', [352, 703], '(max-width: 1100px) 30vw, 380px'),
