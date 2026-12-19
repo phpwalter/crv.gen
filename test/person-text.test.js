@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plainText, safeInlineHtml, lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, aliasLines, indexLetter, foldSerials } from '../src/lib/person-text.js';
+import { plainText, safeInlineHtml, lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, foldSerials } from '../src/lib/person-text.js';
 
 test('life years and line', () => {
   assert.equal(lifeYears('1916-03-16', '2004-03-02'), '1916–2004');
@@ -113,4 +113,17 @@ test('aliasLines puts birth names on their own line', () => {
   assert.deepEqual(r.bornAs, ['Betty Joan Perske']);
   assert.deepEqual(r.creditedAs, ['Bogie', 'Humphrey Bogart']);
   assert.deepEqual(aliasLines(null), { bornAs: [], creditedAs: [] });
+});
+
+test('creditsByShow splits a show into one list per credit type; roleTotals gives one summary row each', () => {
+  const ep = (id, n, role, extra = {}) => ({ show_slug: 'bold-venture', show: 'Bold Venture', episode_id: id, number: n, title: `T${n}`, released: '1951-0' + (n % 9 + 1) + '-01', role, ...extra });
+  const person = { episode_credits: [ep(1, 1, 'Writer'), ep(2, 2, 'Writer'), ep(3, 43, 'Writer'), ep(3, 43, 'Actor', { characters: ['Joe'] })] };
+  const [g] = creditsByShow(person);
+  assert.deepEqual(g.byRole.map((r) => [r.role, r.episodes.length]), [['Actor', 1], ['Writer', 3]]);
+  const actor = g.byRole[0].episodes[0];
+  assert.deepEqual(actor.credits.map((c) => c.role), ['Actor']);
+  assert.deepEqual(actor.characters, ['Joe']);
+  assert.equal(showCreditLine(g.byRole[0]), 'Actor · 1 episode · 1951');
+  const t = roleTotals([g]);
+  assert.deepEqual(t.map((x) => [x.role, x.shows, x.episodes]), [['Actor', 1, 1], ['Writer', 1, 3]]);
 });

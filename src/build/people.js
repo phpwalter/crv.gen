@@ -9,7 +9,7 @@ import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
 import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
 import { episodeGroups, hasSerials, isSerialPart } from '../lib/episode-groups.js';
-import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
+import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
 const CONCURRENCY = 8;
 
@@ -72,29 +72,35 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
   const db = await data();
   const groups = [];
   for (const g of creditsByShow(person)) {
-    const out = { ...g, line: showCreditLine(g), rows: g.rows.map((r) => ({ ...r, href: episodePath(g.slug, r.ref) })), serialGroups: null };
-    // A show with serials lists their episodes by serial, as on the show page (only the parts they're in).
-    // The table's Character column goes, so the characters they played join the line above.
-    if (g.episodes.length) {
-      const showEps = (await db.showEpisodes(g.slug)) || [];
-      // Rows fold only the parts of a serial, never two single episodes that share a title.
-      const parts = new Set(showEps.filter(isSerialPart).map((e) => e.id));
-      out.rows = foldSerials(g.episodes, { foldable: (e) => parts.has(e.id) })
-        .map((r) => ({ ...r, href: episodePath(g.slug, r.ref) }));
-      if (hasSerials(showEps)) {
-        const ids = new Set(g.episodes.map((e) => e.id));
-        out.serialGroups = episodeGroups(showEps.filter((e) => ids.has(e.id)), {
+    const showEps = g.episodes.length ? ((await db.showEpisodes(g.slug)) || []) : [];
+    // Rows fold only the parts of a serial, never two single episodes that share a title.
+    const parts = new Set(showEps.filter(isSerialPart).map((e) => e.id));
+    const serials = hasSerials(showEps);
+    // One list per credit type (Actor, Writer, …), so a single acting credit isn't lost among 50 writing ones.
+    const lists = g.byRole.map((r) => {
+      const list = { role: r.role, line: showCreditLine(r), detail: showCreditLine({ ...r, role: null }), episodes: r.episodes, rows: [], serialGroups: null };
+      if (!r.episodes.length) return list;
+      list.rows = foldSerials(r.episodes, { foldable: (e) => parts.has(e.id) })
+        .map((row) => ({ ...row, href: episodePath(g.slug, row.ref) }));
+      if (serials) {
+        // A show with serials lists their episodes by serial, as on the show page (only the parts they're in).
+        // The table's Character column goes, so the characters they played join the line above.
+        const ids = new Set(r.episodes.map((e) => e.id));
+        list.serialGroups = episodeGroups(showEps.filter((e) => ids.has(e.id)), {
           all: showEps, hrefOf: (e) => episodePath(g.slug, { number: e.episode_number, title: e.title, id: e.id }),
           dateOf: (e) => (e.released ? formatDate(e.released, e.released_precision || 'day') : null),
         });
-        // Only when they are in a serial: someone heard only in single episodes keeps the episode table
-        // (number, date and character on each row), even on a show that has serials.
-        if (!out.serialGroups.some((x) => x.kind === 'serial')) out.serialGroups = null;
-        const played = [...new Set(g.episodes.flatMap((e) => e.characters))];
-        if (out.serialGroups && played.length) out.line = `${out.line} · as ${characterList(played)}`;
+        // Only when they are in a serial: someone heard only in single episodes keeps the episode table.
+        if (!list.serialGroups.some((x) => x.kind === 'serial')) list.serialGroups = null;
+        const played = [...new Set(r.episodes.flatMap((e) => e.characters))];
+        if (list.serialGroups && played.length) {
+          list.line = `${list.line} · as ${characterList(played)}`;
+          list.detail = `${list.detail} · as ${characterList(played)}`;
+        }
       }
-    }
-    groups.push(out);
+      return list;
+    });
+    groups.push({ ...g, line: showCreditLine(g), lists });
   }
   const totals = creditTotals(groups);
   const portrait = await portraitLarge({ slug, folder: person.folder_name, portrait: person.portrait?.may_publish === false ? null : person.portrait?.file_name });
@@ -105,12 +111,14 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
   const thin = !groups.length && !bio.length && !works.length;
   const description = fitDescription(bioText.length > 80 ? bioText : personDescription(name, groups, totals));
 
-  const facts = [
-    totals.roles.length && { label: totals.roles.length === 1 ? 'Role' : 'Roles', value: totals.roles.join(', ') },
-    totals.shows && { label: totals.shows === 1 ? 'Show' : 'Shows', value: String(totals.shows) },
-    totals.episodes && { label: 'Episodes', value: totals.episodes.toLocaleString('en-US') },
-    totals.first && { label: 'On the air', value: totals.first === totals.last ? String(totals.first) : `${totals.first}–${totals.last}` },
-  ].filter(Boolean);
+  // The summary: one row per credit type (Actor · 1 show · 1 episode · 1951).
+  const span = (a, b) => (a ? (a === b ? String(a) : `${a}–${b}`) : '');
+  const facts = roleTotals(groups).map((t) => ({
+    role: t.role,
+    shows: `${t.shows} ${t.shows === 1 ? 'show' : 'shows'}`,
+    episodes: t.episodes ? `${t.episodes.toLocaleString('en-US')} ${t.episodes === 1 ? 'episode' : 'episodes'}` : 'series credit',
+    years: span(t.first, t.last),
+  }));
 
   const crumbs = [{ label: 'Home', href: '/' }, { label: 'People', href: '/people/' }, { label: name }];
   const context = {

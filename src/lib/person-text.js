@@ -24,21 +24,39 @@ export function lifeLine(p) {
 const ROLE_ORDER = ['Actor', 'Narrator', 'Host', 'Announcer', 'Writer', 'Adapted by', 'Director', 'Producer', 'Music', 'Sound Effects', 'Original Author'];
 function roleRank(role) { const i = ROLE_ORDER.indexOf(role); return i < 0 ? ROLE_ORDER.length : i; }
 
+function addYears(map, role, ...ys) {
+  if (!map.has(role)) map.set(role, []);
+  map.get(role).push(...ys);
+}
+
+/** The episodes a person has one credit type on, each carrying only that credit (for per-role lists). */
+function episodesAs(episodes, role) {
+  return episodes.filter((e) => e.credits.some((c) => c.role === role)).map((e) => {
+    const credits = e.credits.filter((c) => c.role === role);
+    return { ...e, credits, role, performer: credits.some((c) => c.performer),
+      characters: [...new Set(credits.flatMap((c) => c.characters))],
+      creditedAs: credits.find((c) => c.creditedAs)?.creditedAs || null };
+  });
+}
+
 /**
  * Episode and show credits grouped by show, oldest show first:
- * [{ slug, title, roles: ['Actor'], episodes: [...], first, last, showCredit }]
+ * [{ slug, title, roles: ['Actor'], episodes: [...], first, last, showCredit,
+ *    byRole: [{ role, episodes (only that credit on each), showCredit, first, last }] }]
  */
 export function creditsByShow(person) {
   const shows = new Map();
   const get = (slug, title) => {
-    if (!shows.has(slug)) shows.set(slug, { slug, title, roles: new Set(), episodes: [], years: [], showCredit: false });
+    if (!shows.has(slug)) shows.set(slug, { slug, title, roles: new Set(), episodes: [], years: [], showCredit: false, roleYears: new Map(), roleShowCredit: new Set() });
     return shows.get(slug);
   };
   for (const c of person.show_credits || []) {
     const s = get(c.show_slug, c.show);
     s.roles.add(c.role);
     s.showCredit = true;
+    s.roleShowCredit.add(c.role);
     s.years.push(year(c.start), year(c.end));
+    addYears(s.roleYears, c.role, year(c.start), year(c.end));
   }
   // One entry per episode: someone credited twice on an episode (Director and Producer) gets one
   // row with both credits stacked, so every page counts and lists the episode once.
@@ -47,6 +65,7 @@ export function creditsByShow(person) {
     const s = get(c.show_slug, c.show);
     s.roles.add(c.role);
     s.years.push(year(c.released));
+    addYears(s.roleYears, c.role, year(c.released));
     const credit = { role: c.role, performer: Boolean(c.is_performer), characters: (c.characters || []).filter(Boolean), creditedAs: c.credited_as || null };
     const key = `${c.show_slug}\u0000${c.episode_id}`;
     if (byEpisode.has(key)) { byEpisode.get(key).credits.push(credit); continue; }
@@ -82,6 +101,11 @@ export function creditsByShow(person) {
       episodes: s.episodes,
       rows,
       showCredit: s.showCredit,
+      byRole: roles.map((role) => {
+        const ry = (s.roleYears.get(role) || []).filter(Boolean);
+        return { role, showCredit: s.roleShowCredit.has(role), episodes: episodesAs(s.episodes, role),
+          first: ry.length ? Math.min(...ry) : null, last: ry.length ? Math.max(...ry) : null };
+      }),
       first: ys.length ? Math.min(...ys) : null,
       last: ys.length ? Math.max(...ys) : null,
     };
@@ -125,9 +149,10 @@ export function foldSerials(episodes, { foldable = () => true } = {}) {
 
 /** "Actor · 149 episodes · 1939–1982" for a show block. */
 export function showCreditLine(s) {
+  const roles = s.roles || (s.role ? [s.role] : []);
   const eps = s.episodes.length ? `${s.episodes.length} ${s.episodes.length === 1 ? 'episode' : 'episodes'}` : (s.showCredit ? 'series credit' : '');
   const yrs = s.first ? (s.first === s.last ? String(s.first) : `${s.first}–${s.last}`) : '';
-  return [s.roles.join(', '), eps, yrs].filter(Boolean).join(' · ');
+  return [roles.join(', '), eps, yrs].filter(Boolean).join(' · ');
 }
 
 /** Overall summary: { roles: ['Actor'], episodes: 149, shows: 2, first, last }. */
@@ -143,6 +168,25 @@ export function creditTotals(groups) {
     first: firsts.length ? Math.min(...firsts) : null,
     last: lasts.length ? Math.max(...lasts) : null,
   };
+}
+
+/**
+ * The page's summary, one row per credit type: [{ role, shows, episodes, first, last }], in role order.
+ * An episode with two of a person's credits counts once under each.
+ */
+export function roleTotals(groups) {
+  const by = new Map();
+  for (const g of groups) for (const r of g.byRole || []) {
+    if (!by.has(r.role)) by.set(r.role, { role: r.role, shows: 0, ids: new Set(), years: [] });
+    const t = by.get(r.role);
+    t.shows += 1;
+    for (const e of r.episodes) t.ids.add(e.id);
+    t.years.push(r.first, r.last);
+  }
+  return [...by.values()].sort((a, b) => roleRank(a.role) - roleRank(b.role)).map((t) => {
+    const ys = t.years.filter(Boolean);
+    return { role: t.role, shows: t.shows, episodes: t.ids.size, first: ys.length ? Math.min(...ys) : null, last: ys.length ? Math.max(...ys) : null };
+  });
 }
 
 /** Page description when there's no biography: "Mercedes McCambridge: actor in 149 episodes of I Love a Mystery and CBS Radio Mystery Theater (1939–1982)." */
