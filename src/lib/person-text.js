@@ -161,6 +161,16 @@ const LINK_LABELS = { web_page: 'Web page', sound_clip: 'Sound clip', wikipedia:
 const LINK_ORDER = ['imdb', 'wikipedia', 'wikidata'];
 
 /** Outside links worth showing (photo links are image sources, not pages). */
+/**
+ * A person's other names, split for the page: { bornAs, creditedAs }. Birth names get their own
+ * "Born" line; every other displayed alias (stage name, nickname, …) is a name they were credited as.
+ */
+export function aliasLines(aliases) {
+  const list = (aliases || []).filter((a) => a && a.name);
+  const isBirth = (a) => /^birth[ _]name$/i.test(a.type || '');
+  return { bornAs: list.filter(isBirth).map((a) => a.name), creditedAs: list.filter((a) => !isBirth(a)).map((a) => a.name) };
+}
+
 export function outsideLinks(links) {
   return (links || [])
     .filter((l) => l.url && /^https?:\/\//.test(l.url) && l.source !== 'photo_link')

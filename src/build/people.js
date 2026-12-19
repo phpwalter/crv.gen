@@ -9,7 +9,7 @@ import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
 import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
 import { episodeGroups, hasSerials, isSerialPart } from '../lib/episode-groups.js';
-import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
+import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
 const CONCURRENCY = 8;
 
@@ -135,7 +135,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       portrait,
       portraitYear: person.portrait?.taken_year ? `${person.portrait.taken_year_circa ? 'c. ' : ''}${person.portrait.taken_year}` : '',
       life: lifeLine(person),
-      aliases: (person.aliases || []).map((a) => a.name),
+      ...(({ bornAs, creditedAs }) => ({ bornAs, aliases: creditedAs }))(aliasLines(person.aliases)),
       bio,
       facts,
       links: outsideLinks(person.links),
