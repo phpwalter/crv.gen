@@ -1,4 +1,5 @@
 // Show and genre cards: <slug>-card.png masters → <slug>-card-<w>.webp next to the page.
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { findShowFolder, findImage } from '../lib/assets.js';
@@ -31,18 +32,37 @@ export async function showCard(show) {
   return img;
 }
 
-// Person pages head each show's credits with its wide "-mobile" card at a third of the content width.
+// Person pages head each show's credits with its title art (a transparent logo, title-art.png) at a third of
+// the content width; a show without title art uses its wide "-mobile" card instead.
 const HEAD_SIZES = '(max-width: 900px) 33vw, 410px';
 const headCache = new Map();
 
-/** A show's wide card for heading a person page's credits, or null if it has no "-mobile" art yet. */
+async function findTitleArt(folder, slug) {
+  return (await findImage(folder, slug, 'title-art')) || (await findPlainImage(folder, 'title-art'));
+}
+
+async function findPlainImage(folder, name) {
+  for (const ext of ['.png', '.webp', '.jpg', '.jpeg']) {
+    const file = path.join(folder, `${name}${ext}`);
+    try { if ((await fs.stat(file)).isFile()) return file; } catch { /* not there */ }
+  }
+  return null;
+}
+
+/**
+ * The image heading a show's credits on a person page: { ...responsive set, kind: 'title' | 'card' },
+ * or null if the show has neither title art nor "-mobile" card art yet.
+ */
 export function showCardHead(slug) {
   if (!headCache.has(slug)) {
     headCache.set(slug, (async () => {
       const folder = await findShowFolder(config.paths.assetsMaster, slug);
-      const master = folder && await findImage(folder, slug, 'card-mobile');
-      if (!master) return null;
-      return responsive(master, path.join('shows', slug), `${slug}-card-mobile`, MOBILE_WIDTHS, HEAD_SIZES);
+      if (!folder) return null;
+      const title = await findTitleArt(folder, slug);
+      if (title) return { ...(await responsive(title, path.join('shows', slug), `${slug}-title-art`, MOBILE_WIDTHS, HEAD_SIZES)), kind: 'title' };
+      const mobile = await findImage(folder, slug, 'card-mobile');
+      if (mobile) return { ...(await responsive(mobile, path.join('shows', slug), `${slug}-card-mobile`, MOBILE_WIDTHS, HEAD_SIZES)), kind: 'card' };
+      return null;
     })());
   }
   return headCache.get(slug);
