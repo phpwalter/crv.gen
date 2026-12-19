@@ -4,6 +4,7 @@ import { data } from '../data/index.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { portraitLarge } from '../images/people.js';
+import { showCardHead } from '../images/cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
@@ -100,7 +101,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       }
       return list;
     });
-    groups.push({ ...g, line: showCreditLine(g), lists });
+    groups.push({ ...g, line: showCreditLine(g), lists, card: await showCardHead(g.slug) });
   }
   const totals = creditTotals(groups);
   const portrait = await portraitLarge({ slug, folder: person.folder_name, portrait: person.portrait?.may_publish === false ? null : person.portrait?.file_name });

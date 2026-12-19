@@ -31,6 +31,23 @@ export async function showCard(show) {
   return img;
 }
 
+// Person pages head each show's credits with its wide "-mobile" card at a third of the content width.
+const HEAD_SIZES = '(max-width: 900px) 33vw, 410px';
+const headCache = new Map();
+
+/** A show's wide card for heading a person page's credits, or null if it has no "-mobile" art yet. */
+export function showCardHead(slug) {
+  if (!headCache.has(slug)) {
+    headCache.set(slug, (async () => {
+      const folder = await findShowFolder(config.paths.assetsMaster, slug);
+      const master = folder && await findImage(folder, slug, 'card-mobile');
+      if (!master) return null;
+      return responsive(master, path.join('shows', slug), `${slug}-card-mobile`, MOBILE_WIDTHS, HEAD_SIZES);
+    })());
+  }
+  return headCache.get(slug);
+}
+
 /** Card image for a genre, or null if it has no card art yet. */
 export async function genreCard(genre) {
   const folder = path.join(config.paths.assetsMaster, 'genre', genre.slug);
