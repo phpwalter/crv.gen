@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plainText, safeInlineHtml, lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, indexLetter, foldSerials } from '../src/lib/person-text.js';
+import { plainText, safeInlineHtml, lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, personDescription, outsideLinks, aliasLines, indexLetter, foldSerials } from '../src/lib/person-text.js';
 
 test('life years and line', () => {
   assert.equal(lifeYears('1916-03-16', '2004-03-02'), '1916–2004');
@@ -106,4 +106,11 @@ test('two credits on one episode make one row with both credits, ordered by role
   assert.equal(showCreditLine(g[0]), 'Actor, Director, Producer · 1 episode · 1948');
   assert.equal(creditTotals(g).episodes, 1);
   assert.equal(g[0].rows.length, 1);
+});
+
+test('aliasLines puts birth names on their own line', () => {
+  const r = aliasLines([{ name: 'Betty Joan Perske', type: 'Birth name' }, { name: 'Bogie', type: 'Nickname' }, { name: 'Humphrey Bogart', type: 'Stage name' }]);
+  assert.deepEqual(r.bornAs, ['Betty Joan Perske']);
+  assert.deepEqual(r.creditedAs, ['Bogie', 'Humphrey Bogart']);
+  assert.deepEqual(aliasLines(null), { bornAs: [], creditedAs: [] });
 });
