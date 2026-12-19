@@ -78,7 +78,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
     const serials = hasSerials(showEps);
     // One list per credit type (Actor, Writer, …), so a single acting credit isn't lost among 50 writing ones.
     const lists = g.byRole.map((r) => {
-      const list = { role: r.role, line: showCreditLine(r), episodes: r.episodes, rows: [], serialGroups: null };
+      const list = { role: r.role, line: showCreditLine(r), detail: showCreditLine({ ...r, role: null }), episodes: r.episodes, rows: [], serialGroups: null };
       if (!r.episodes.length) return list;
       list.rows = foldSerials(r.episodes, { foldable: (e) => parts.has(e.id) })
         .map((row) => ({ ...row, href: episodePath(g.slug, row.ref) }));
@@ -93,7 +93,10 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
         // Only when they are in a serial: someone heard only in single episodes keeps the episode table.
         if (!list.serialGroups.some((x) => x.kind === 'serial')) list.serialGroups = null;
         const played = [...new Set(r.episodes.flatMap((e) => e.characters))];
-        if (list.serialGroups && played.length) list.line = `${list.line} · as ${characterList(played)}`;
+        if (list.serialGroups && played.length) {
+          list.line = `${list.line} · as ${characterList(played)}`;
+          list.detail = `${list.detail} · as ${characterList(played)}`;
+        }
       }
       return list;
     });
