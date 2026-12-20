@@ -73,7 +73,7 @@ export function episodePlayFact(entry, { showTitle, showSlug }) {
 /** The show page's Site rank fact: the show's rank among all shows by lifetime plays. */
 export function showRankFact(index) {
   if (!index?.siteRank) return null;
-  return { label: 'Site rank', value: `#${n(index.siteRank)}`, notes: index.rankedShows ? [{ text: `of ${n(index.rankedShows)} shows` }] : [] };
+  return { label: 'Site rank', value: `#${n(index.siteRank)}` };
 }
 
 /** schema.org play count for an episode's JSON-LD (only when it is shown on the page). */

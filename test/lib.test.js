@@ -54,6 +54,6 @@ test('episodesFact stacks logged, surviving and in collection', async () => {
     label: 'Episodes',
     lines: [{ label: 'Logged', value: '244' }, { label: 'Surviving', value: '211' }, { label: 'In collection', value: '211' }],
   });
-  assert.deepEqual(episodesFact(12, {}).lines, [{ label: 'Logged', value: '12' }]);
-  assert.equal(episodesFact(0, {}), null);
+  assert.deepEqual(episodesFact(12, {}).lines, [{ label: 'Logged', value: '12' }, { label: 'Surviving', value: '0' }, { label: 'In collection', value: '0' }]);
+  assert.deepEqual(episodesFact(0, {}).lines.map((l) => l.value), ['0', '0', '0']);
 });
