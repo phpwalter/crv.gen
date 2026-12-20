@@ -67,7 +67,7 @@ test('shows: every page, years from dates, genre slug', async () => {
 test('stats: counts from the API, decades from show years', async () => {
   const { fetchImpl } = fakeApi(routes);
   const api = createApiProvider({ url: 'http://api.test/v1', key: 'k', fetchImpl });
-  assert.deepEqual(await api.stats(), { showCount: 137, episodeCount: 3976, peopleCount: 930, firstDecade: 1940, lastDecade: 1960 });
+  assert.deepEqual(await api.stats(), { showCount: 137, episodeCount: 3976, peopleCount: 930, playCount: 0, firstDecade: 1940, lastDecade: 1960 });
 });
 
 test('429 waits for Retry-After and tries again', async () => {
