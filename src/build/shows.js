@@ -93,6 +93,17 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
   return pages;
 }
 
+/** The facts strip's Episodes column: logged, surviving and in the collection, stacked. */
+export function episodesFact(logged, c = {}) {
+  const num = (n) => Number(n).toLocaleString('en-US');
+  const lines = [
+    logged && { label: 'Logged', value: num(logged) },
+    logged && c.episodes_surviving != null && { label: 'Surviving', value: num(c.episodes_surviving) },
+    c.episodes_on_hand && { label: 'In collection', value: num(c.episodes_on_hand) },
+  ].filter(Boolean);
+  return lines.length ? { label: 'Episodes', lines } : null;
+}
+
 async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, genre, feature = null, db = null, siteImages, assets, now }) {
   const playStats = playIndex(plays);
   const serial = serialTitles(episodes);
@@ -117,9 +128,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   const facts = [
     span && { label: 'On the air', value: span },
     genre && { label: 'Genre', value: genre.name, href: `/genre/${genre.slug}/` },
-    episodes.length && { label: 'Episodes logged', value: episodes.length.toLocaleString('en-US') },
-    c.episodes_surviving != null && episodes.length && { label: 'Surviving', value: Number(c.episodes_surviving).toLocaleString('en-US') },
-    c.episodes_on_hand && { label: 'In the collection', value: Number(c.episodes_on_hand).toLocaleString('en-US') },
+    episodesFact(episodes.length, c),
     playStats.shown && { label: 'Plays', value: shortCount(playStats.total) },
     showRankFact(playStats),
   ].filter(Boolean);
