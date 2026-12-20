@@ -4,16 +4,13 @@
 export const PLAY_THRESHOLD = 25;
 export const MOST_PLAYED = 5;
 
-/** 940, 1.2K, 15K, 1.2M: rounded down, so a count is never overstated. */
+/** 940, 1,185, 9,999, 15K, 1.2M: exact below 10,000, then rounded down, so a count is never overstated. */
 export function compactCount(n) {
   const v = Math.max(0, Math.floor(Number(n) || 0));
-  const fmt = (x, unit) => {
-    const s = x < 10 ? (Math.floor(x * 10) / 10).toFixed(1).replace(/\.0$/, '') : String(Math.floor(x));
-    return `${s}${unit}`;
-  };
-  if (v < 1000) return String(v);
-  if (v < 1_000_000) return fmt(v / 1000, 'K');
-  return fmt(v / 1_000_000, 'M');
+  if (v < 10_000) return v.toLocaleString('en-US');
+  if (v < 1_000_000) return `${Math.floor(v / 1000)}K`;
+  const m = v / 1_000_000;
+  return `${m < 10 ? (Math.floor(m * 10) / 10).toFixed(1).replace(/\.0$/, '') : Math.floor(m)}M`;
 }
 
 /**

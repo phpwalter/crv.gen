@@ -121,7 +121,7 @@ async function buildShowPage({ card, show, episodes, people, plays = [], genre, 
     episodes.length && { label: 'Episodes logged', value: episodes.length.toLocaleString('en-US') },
     c.episodes_surviving != null && episodes.length && { label: 'Surviving', value: Number(c.episodes_surviving).toLocaleString('en-US') },
     c.episodes_on_hand && { label: 'In the collection', value: Number(c.episodes_on_hand).toLocaleString('en-US') },
-    playStats.shown && { label: 'Plays', value: `${compactCount(playStats.total)} across ${playStats.played.toLocaleString('en-US')} episodes` },
+    playStats.shown && { label: 'Plays', value: compactCount(playStats.total) },
   ].filter(Boolean);
   const episodeHref = (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
   const byId = new Map(episodes.map((e) => [e.id, e]));
