@@ -47,3 +47,12 @@ test('single episodes carry their number, and a date when asked', () => {
   assert.equal(g.date, 'February 1, 1948');
   assert.equal(episodeGroups([single], { all, hrefOf: href })[0].date, null);   // no date unless asked
 });
+
+import { mostlySerial } from '../src/lib/episode-groups.js';
+
+test('mostlySerial: half or more serial parts', () => {
+  const s = { arc_title: 'X', arc_part: 1 };
+  assert.equal(mostlySerial([s, s, {}]), true);
+  assert.equal(mostlySerial([s, {}, {}]), false);
+  assert.equal(mostlySerial([]), false);
+});

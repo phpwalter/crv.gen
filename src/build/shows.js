@@ -12,7 +12,7 @@ import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
 import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf, adventurePeoplePages } from './feature-adventure.js';
-import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
+import { episodeGroups, mostlySerial } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
 import { playIndex, shortCount, showRankFact } from '../lib/plays.js';
 
@@ -154,7 +154,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   }));
 
   const rows = episodeRows({ card, episodes, serial, playStats, streams });
-  const groups = LINKED.episodes && hasSerials(episodes)
+  const groups = LINKED.episodes && mostlySerial(episodes)
     ? episodeGroups(episodes, { hrefOf: (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) })
     : null;
 
@@ -196,7 +196,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
     playsShown: playStats.shown,
     listenShown: rows.some((r) => r.listen),
     mostPlayed,
-    // Shows with serials list episodes by serial (the Adventures by Morse layout); others keep the table.
+    // Mostly-serial shows list episodes by serial (the Adventures by Morse layout); others keep the table.
     serialGroups: groups ? groups.slice(0, PREVIEW_GROUPS) : null,
     allSerialGroups: groups,
     jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, people, description: metaDescription })],

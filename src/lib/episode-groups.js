@@ -90,3 +90,6 @@ export const isSerialPart = (e) => Boolean(arcOf(e));
 
 /** True when any of a show's episodes belongs to a serial. */
 export const hasSerials = (episodes) => episodes.some((e) => arcOf(e));
+
+/** True when at least half of a show's episodes are serial parts: list it by serial, not as a table. */
+export const mostlySerial = (episodes) => episodes.length > 0 && episodes.filter((e) => arcOf(e)).length * 2 >= episodes.length;
