@@ -14,7 +14,7 @@ import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
 import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf, adventurePeoplePages } from './feature-adventure.js';
 import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
-import { playIndex, compactCount } from '../lib/plays.js';
+import { playIndex, compactCount, showRankFact } from '../lib/plays.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -77,7 +77,7 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
   for (const card of cards) {
     if (only && !only.includes(card.slug)) continue;
     const [show, episodes, people, plays] = await Promise.all([
-      db.showDetail(card.slug), db.showEpisodes(card.slug), db.showPeople(card.slug), db.showPlays ? db.showPlays(card.slug) : [],
+      db.showDetail(card.slug), db.showEpisodes(card.slug), db.showPeople(card.slug), db.showPlays ? db.showPlays(card.slug) : { episodes: [], meta: {} },
     ]);
     if (!show) continue;
     const feature = await loadFeature(card);
@@ -93,7 +93,7 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
   return pages;
 }
 
-async function buildShowPage({ card, show, episodes, people, plays = [], genre, feature = null, db = null, siteImages, assets, now }) {
+async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, genre, feature = null, db = null, siteImages, assets, now }) {
   const playStats = playIndex(plays);
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
@@ -117,11 +117,11 @@ async function buildShowPage({ card, show, episodes, people, plays = [], genre, 
   const facts = [
     span && { label: 'On the air', value: span },
     genre && { label: 'Genre', value: genre.name, href: `/genre/${genre.slug}/` },
-    show.format && show.format !== 'Unknown' && { label: 'Format', value: show.format },
     episodes.length && { label: 'Episodes logged', value: episodes.length.toLocaleString('en-US') },
     c.episodes_surviving != null && episodes.length && { label: 'Surviving', value: Number(c.episodes_surviving).toLocaleString('en-US') },
     c.episodes_on_hand && { label: 'In the collection', value: Number(c.episodes_on_hand).toLocaleString('en-US') },
     playStats.shown && { label: 'Plays', value: compactCount(playStats.total) },
+    showRankFact(playStats),
   ].filter(Boolean);
   const episodeHref = (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
   const byId = new Map(episodes.map((e) => [e.id, e]));
