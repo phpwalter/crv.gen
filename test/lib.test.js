@@ -47,3 +47,13 @@ test('localDate uses the site time zone', () => {
   assert.equal(localDate('America/Chicago', t), '2026-12-11');
   assert.equal(localDate('UTC', t), '2026-12-12');
 });
+
+test('episodesFact stacks logged, surviving and in collection', async () => {
+  const { episodesFact } = await import('../src/build/shows.js');
+  assert.deepEqual(episodesFact(244, { episodes_surviving: 211, episodes_on_hand: 211 }), {
+    label: 'Episodes',
+    lines: [{ label: 'Logged', value: '244' }, { label: 'Surviving', value: '211' }, { label: 'In collection', value: '211' }],
+  });
+  assert.deepEqual(episodesFact(12, {}).lines, [{ label: 'Logged', value: '12' }]);
+  assert.equal(episodesFact(0, {}), null);
+});
