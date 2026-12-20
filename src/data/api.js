@@ -83,6 +83,10 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     showCharacterPortraits: (slug) => once(`character-portraits:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/character-portraits`)).data),
     episode: (id) => once(`episode:${id}`, async () => (await get(`/episodes/${id}`)).data),
     showPeople: (slug) => once(`people:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/people`)).data),
+    // Lifetime plays and rank per episode. Optional: no stats means no counts on the pages, never a failed build.
+    showPlays: (slug) => once(`plays:${slug}`, async () => {
+      try { return (await get(`/shows/${encodeURIComponent(slug)}/plays`)).data || []; } catch { return []; }
+    }),
 
     // Every person (summary), and one person's full record.
     people: () => once('people', () => all('/people')),

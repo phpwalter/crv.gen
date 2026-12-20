@@ -14,6 +14,7 @@ import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
 import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf, adventurePeoplePages } from './feature-adventure.js';
 import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
+import { playIndex, compactCount } from '../lib/plays.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -75,12 +76,12 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
 
   for (const card of cards) {
     if (only && !only.includes(card.slug)) continue;
-    const [show, episodes, people] = await Promise.all([
-      db.showDetail(card.slug), db.showEpisodes(card.slug), db.showPeople(card.slug),
+    const [show, episodes, people, plays] = await Promise.all([
+      db.showDetail(card.slug), db.showEpisodes(card.slug), db.showPeople(card.slug), db.showPlays ? db.showPlays(card.slug) : [],
     ]);
     if (!show) continue;
     const feature = await loadFeature(card);
-    pages.push(await buildShowPage({ card, show, episodes, people, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now }));
+    pages.push(await buildShowPage({ card, show, episodes, people, plays, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now }));
     // Every show's full cast, writers and crew; an adventure-layout show makes its own where it has them.
     const own = feature?.layout === 'adventure' ? adventurePeoplePages(feature) : new Set();
     for (const kind of Object.keys(PEOPLE_PAGES)) {
@@ -92,7 +93,8 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
   return pages;
 }
 
-async function buildShowPage({ card, show, episodes, people, genre, feature = null, db = null, siteImages, assets, now }) {
+async function buildShowPage({ card, show, episodes, people, plays = [], genre, feature = null, db = null, siteImages, assets, now }) {
+  const playStats = playIndex(plays);
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
   const span = yearRange(show.first_aired, show.last_aired);
@@ -119,7 +121,18 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
     episodes.length && { label: 'Episodes logged', value: episodes.length.toLocaleString('en-US') },
     c.episodes_surviving != null && episodes.length && { label: 'Surviving', value: Number(c.episodes_surviving).toLocaleString('en-US') },
     c.episodes_on_hand && { label: 'In the collection', value: Number(c.episodes_on_hand).toLocaleString('en-US') },
+    playStats.shown && { label: 'Plays', value: `${compactCount(playStats.total)} across ${playStats.played.toLocaleString('en-US')} episodes` },
   ].filter(Boolean);
+  const episodeHref = (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
+  const byId = new Map(episodes.map((e) => [e.id, e]));
+  const mostPlayed = playStats.top.map((id) => byId.get(id)).filter(Boolean).map((e) => ({
+    rank: playStats.byId.get(e.id).rank,
+    title: serial(e) || e.title || 'Untitled',
+    number: e.episode_number,
+    year: e.released ? String(e.released).slice(0, 4) : null,
+    plays: `${playStats.byId.get(e.id).label} plays`,
+    href: LINKED.episodes ? episodeHref(e) : null,
+  }));
 
   const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, { label: show.title }];
   const metaDescription = fitDescription(description || fallbackDescription(show, episodes.length));
@@ -160,7 +173,10 @@ async function buildShowPage({ card, show, episodes, people, genre, feature = nu
       href: LINKED.episodes ? episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) : null,
       date: formatDate(e.released, e.released_precision),
       status: recordingLabel(e.recording_status),
+      plays: playStats.byId.get(e.id)?.label || null,
     })),
+    playsShown: playStats.shown,
+    mostPlayed,
     // Shows with serials list episodes by serial (the Adventures by Morse layout); others keep the table.
     serialGroups: LINKED.episodes && hasSerials(episodes)
       ? episodeGroups(episodes, { hrefOf: (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) })
