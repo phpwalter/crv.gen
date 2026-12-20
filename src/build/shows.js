@@ -25,6 +25,9 @@ export const LINKED = Object.freeze({ people: true, episodes: true });
 // Every show has all three sections and all three pages, even when one is empty (Walter, 2026-12-18).
 const PRINCIPAL_CAST = 6;
 const PRINCIPAL_STAFF = 6;
+// The show page lists only the start of the run; every episode is on /shows/<slug>/episodes/ (Walter, 2026-12-20).
+export const PREVIEW_ROWS = 10;
+export const PREVIEW_GROUPS = 6;
 export const PEOPLE_PAGES = Object.freeze({
   cast: { title: 'Cast', full: 'Full cast', noun: ['performer', 'performers'] },
   writers: { title: 'Writers', full: 'All writers', noun: ['writer', 'writers'] },
@@ -76,19 +79,23 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
 
   for (const card of cards) {
     if (only && !only.includes(card.slug)) continue;
-    const [show, episodes, people, plays] = await Promise.all([
+    const [show, episodes, people, plays, streams] = await Promise.all([
       db.showDetail(card.slug), db.showEpisodes(card.slug), db.showPeople(card.slug), db.showPlays ? db.showPlays(card.slug) : { episodes: [], meta: {} },
+      db.showStreams ? db.showStreams(card.slug) : new Set(),
     ]);
     if (!show) continue;
     const feature = await loadFeature(card);
-    pages.push(await buildShowPage({ card, show, episodes, people, plays, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now }));
+    const page = await buildShowPage({ card, show, episodes, people, plays, streams, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now });
+    pages.push({ path: page.path, noindex: page.noindex, images: page.images });
+    // Every episode on its own page; a featured show with category pages has its own "All Episodes" page.
+    if (episodes.length && (!feature || feature.layout === 'adventure')) pages.push(await buildEpisodesPage({ card, show, page, siteImages, assets, now }));
     // Every show's full cast, writers and crew; an adventure-layout show makes its own where it has them.
     const own = feature?.layout === 'adventure' ? adventurePeoplePages(feature) : new Set();
     for (const kind of Object.keys(PEOPLE_PAGES)) {
       if (!own.has(kind)) pages.push(await buildPeoplePage({ kind, card, show, episodes, people, feature, db, siteImages, assets, now }));
     }
     if (feature?.layout === 'adventure') pages.push(...await buildAdventurePages({ feature, card, show, episodes, db, siteImages, assets, now }));
-    else if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }));
+    else if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, streams, siteImages, assets, now }));
   }
   return pages;
 }
@@ -106,7 +113,7 @@ export function episodesFact(logged, c = {}) {
   };
 }
 
-async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, genre, feature = null, db = null, siteImages, assets, now }) {
+async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, streams = new Set(), genre, feature = null, db = null, siteImages, assets, now }) {
   const playStats = playIndex(plays);
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
@@ -146,6 +153,11 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
     href: LINKED.episodes ? episodeHref(e) : null,
   }));
 
+  const rows = episodeRows({ card, episodes, serial, playStats, streams });
+  const groups = LINKED.episodes && hasSerials(episodes)
+    ? episodeGroups(episodes, { hrefOf: (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) })
+    : null;
+
   const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, { label: show.title }];
   const metaDescription = fitDescription(description || fallbackDescription(show, episodes.length));
 
@@ -178,21 +190,15 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
       characters: show.characters || [],
     },
     cast: { featured, full: fullCast, writers: await section('writers', staff.writers), crew: await section('crew', staff.crew), labels: PEOPLE_PAGES },
-    episodes: episodes.map((e) => ({
-      ...e,
-      title: serial(e) || (e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null),
-      partInTitle: !!serial(e),
-      href: LINKED.episodes ? episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) : null,
-      date: formatDate(e.released, e.released_precision),
-      status: recordingLabel(e.recording_status),
-      plays: playStats.byId.get(e.id)?.label || null,
-    })),
+    episodes: rows,
+    episodesPreview: rows.slice(0, PREVIEW_ROWS),
+    allEpisodes: episodes.length ? { href: `${urlPath}episodes/`, count: episodes.length.toLocaleString('en-US') } : null,
     playsShown: playStats.shown,
+    listenShown: rows.some((r) => r.listen),
     mostPlayed,
     // Shows with serials list episodes by serial (the Adventures by Morse layout); others keep the table.
-    serialGroups: LINKED.episodes && hasSerials(episodes)
-      ? episodeGroups(episodes, { hrefOf: (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) })
-      : null,
+    serialGroups: groups ? groups.slice(0, PREVIEW_GROUPS) : null,
+    allSerialGroups: groups,
     jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, people, description: metaDescription })],
   };
   // A featured show (feature/feature.json in its art folder) gets its own page design;
@@ -214,7 +220,84 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
     path: urlPath,
     noindex: context.page.noindex,
     images: card.img ? [absolute(card.img.src)] : [],
+    context,
   };
+}
+
+/** The episode table's rows: title (serial part titles), link, date, recording, plays, and whether it plays here. */
+export function episodeRows({ card, episodes, serial = () => null, playStats = { byId: new Map() }, streams = new Set() }) {
+  return episodes.map((e) => ({
+    ...e,
+    title: serial(e) || (e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null),
+    partInTitle: !!serial(e),
+    href: LINKED.episodes ? episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) : null,
+    date: formatDate(e.released, e.released_precision),
+    status: recordingLabel(e.recording_status),
+    plays: playStats.byId.get(e.id)?.label || null,
+    listen: streams.has(Number(e.id)),
+  }));
+}
+
+/**
+ * Episode rows by year first aired, oldest first; rows with no date last, under "Date unknown".
+ * Within a year the rows keep their order (episode number).
+ */
+export function byYear(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const y = r.released ? String(r.released).slice(0, 4) : null;
+    if (!groups.has(y)) groups.set(y, []);
+    groups.get(y).push(r);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a === null) - (b === null) || String(a).localeCompare(String(b)))
+    .map(([y, list]) => ({ year: y || 'Date unknown', id: y ? `y${y}` : 'y-unknown', rows: list }));
+}
+
+/** /shows/<slug>/episodes/: every episode of the show, by year (or by serial), with the show page's columns. */
+async function buildEpisodesPage({ card, show, page, siteImages, assets, now }) {
+  const urlPath = `/shows/${card.slug}/episodes/`;
+  const c = page.context;
+  const count = `${c.episodes.length.toLocaleString('en-US')} ${c.episodes.length === 1 ? 'episode' : 'episodes'}`;
+  const years = c.allSerialGroups ? null : byYear(c.episodes);
+  const crumbs = [
+    { label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' },
+    { label: show.title, href: `/shows/${card.slug}/` }, { label: 'All Episodes' },
+  ];
+  const span = yearRange(show.first_aired, show.last_aired);
+  const context = {
+    ...baseContext({ section: 'shows', images: siteImages, assets, now }),
+    page: {
+      title: fitTitle(
+        `All Episodes — ${show.title}${span ? ` (${span})` : ''} | ${config.siteName}`,
+        `All Episodes — ${show.title} | ${config.siteName}`,
+        `${show.title} Episodes`,
+      ),
+      description: fitDescription(`Every episode of ${show.title}: ${count}${span ? `, ${span}` : ''}, with air dates and what survives.`),
+      canonical: absolute(urlPath),
+      ogImage: c.page.ogImage,
+      noindex: false,
+      bodyClass: 'page-show-episodes',
+    },
+    breadcrumb: crumbs,
+    show: { slug: card.slug, title: show.title, img: card.img, alt: card.alt },
+    count,
+    episodes: c.episodes,
+    years,
+    yearNav: years && years.length > 1 ? years.map((y) => ({ label: y.year, href: `#${y.id}`, count: y.rows.length })) : null,
+    serialGroups: c.allSerialGroups,
+    playsShown: c.playsShown,
+    listenShown: c.listenShown,
+    jsonld: [
+      breadcrumbLd(crumbs),
+      collectionLd({
+        name: `${show.title}: All Episodes`, description: `Every episode of ${show.title}.`, url: absolute(urlPath),
+        items: c.episodes.slice(0, 100).filter((e) => e.href).map((e) => ({ url: e.href, name: e.title || `Episode ${e.episode_number}` })),
+      }),
+    ],
+  };
+  await renderPage('pages/show-episodes.njk', urlPath, context);
+  return { path: urlPath, images: [] };
 }
 
 export function seriesLd({ show, card, urlPath, genre, episodes, performers, people = [], description }) {
