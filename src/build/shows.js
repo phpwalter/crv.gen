@@ -12,7 +12,7 @@ import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
 import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf, adventurePeoplePages } from './feature-adventure.js';
-import { episodeGroups, mostlySerial } from '../lib/episode-groups.js';
+import { episodeGroups, hasSerials, mostlySerial } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
 import { playIndex, shortCount, showRankFact } from '../lib/plays.js';
 
