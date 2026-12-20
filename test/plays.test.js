@@ -43,7 +43,7 @@ test('episode Plays fact carries the show and site ranks; JSON-LD only when show
 test('show Site rank fact from the API meta', () => {
   const p = playIndex({ episodes: [{ id: 1, plays: 500, rank: 1, site_rank: 9 }], meta: { site_rank: 16, site_ranked_shows: 32 } });
   assert.deepEqual(showRankFact(p), { label: 'Site rank', value: '#16' });
-  assert.equal(showRankFact(playIndex({ episodes: [], meta: {} })), null);
+  assert.deepEqual(showRankFact(playIndex({ episodes: [], meta: {} })), { label: 'Site rank', value: '—' });
 });
 
 test('shortCount uses K and M', () => {
