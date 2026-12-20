@@ -14,10 +14,10 @@ const DESCRIPTION = 'Explore classic radio shows from the golden age of radio: e
 const INTRO = 'Step back in time and explore hundreds of classic radio shows, thousands of episodes, '
   + 'and the unforgettable voices that brought stories, adventure, mystery and laughter to life.';
 
-// 5370 → "5,000+", 214 → "200+", 42 → "42"
+// 5370 → "5,000+", 214 → "200+", 42 → "42", 2,931,984 → "2,900,000+"
 export function roundedPlus(n) {
   if (n < 100) return String(n);
-  const step = n >= 1000 ? 1000 : 100;
+  const step = n >= 1_000_000 ? 100_000 : n >= 100_000 ? 10_000 : n >= 1000 ? 1000 : 100;
   return `${(Math.floor(n / step) * step).toLocaleString('en-US')}+`;
 }
 
@@ -71,7 +71,8 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
       stats: [
         { value: roundedPlus(stats.showCount), label: 'Radio Shows' },
         { value: roundedPlus(stats.episodeCount), label: 'Episodes' },
-        { value: GOLDEN_AGE, label: 'The Golden Age' },
+        ...(stats.playCount >= 100 ? [{ value: roundedPlus(stats.playCount), label: 'Plays', wide: stats.playCount >= 1_000_000 }] : []),
+        { value: GOLDEN_AGE, label: 'The Golden Age', wide: true },
         { value: '100%', label: 'Free to Explore' },
       ],
       shows: dailyPick(shows, config.home.showCount, date, 'shows', (s) => s.slug),

@@ -8,6 +8,8 @@ test('roundedPlus', () => {
   assert.equal(roundedPlus(999), '900+');
   assert.equal(roundedPlus(5370), '5,000+');
   assert.equal(roundedPlus(12750), '12,000+');
+  assert.equal(roundedPlus(458_210), '450,000+');
+  assert.equal(roundedPlus(2_931_984), '2,900,000+');
 });
 
 test('alt text matches the card lettering', () => {

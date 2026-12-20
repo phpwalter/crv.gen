@@ -102,6 +102,7 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
         showCount: stats.shows,
         episodeCount: stats.episodes,
         peopleCount: stats.people,
+        playCount: Number(stats.plays) || 0,
         firstDecade: years.length ? Math.floor(Math.min(...years) / 10) * 10 : null,
         lastDecade: years.length ? Math.floor(Math.max(...years) / 10) * 10 : null,
       };
