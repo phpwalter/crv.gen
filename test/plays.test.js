@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compactCount, playIndex, episodePlayFact, listenCounter, PLAY_THRESHOLD } from '../src/lib/plays.js';
+import { compactCount, playIndex, episodePlayFact, showRankFact, listenCounter, PLAY_THRESHOLD } from '../src/lib/plays.js';
 
 test('compactCount rounds down and abbreviates', () => {
   assert.equal(compactCount(0), '0');
@@ -28,13 +28,20 @@ test('playIndex hides counts under the threshold and picks the top five by rank'
   assert.equal(PLAY_THRESHOLD, 25);
 });
 
-test('episode line and JSON-LD only when shown', () => {
-  const p = playIndex([{ id: 1, plays: 1185, rank: 4 }, { id: 2, plays: 10, rank: null }, { id: 3, plays: 40, rank: 9 }]);
+test('episode Plays fact carries the show and site ranks; JSON-LD only when shown', () => {
+  const p = playIndex({ episodes: [{ id: 1, plays: 1185, rank: 4, site_rank: 720 }, { id: 2, plays: 10, rank: null }, { id: 3, plays: 40, rank: 9, site_rank: 4100 }], meta: {} });
   assert.deepEqual(episodePlayFact(p.byId.get(1), { showTitle: 'Escape', showSlug: 'escape' }), {
-    label: 'Plays', value: '1,185', note: '#4 in Escape', noteHref: '/shows/escape/#most-played',
+    label: 'Plays', value: '1,185',
+    notes: [{ text: '#4 in Escape', href: '/shows/escape/#most-played' }, { text: '#720 on the site' }],
   });
-  assert.equal(episodePlayFact(p.byId.get(3), { showTitle: 'Escape', showSlug: 'escape' }).noteHref, '/shows/escape/#episodes-title');
+  assert.equal(episodePlayFact(p.byId.get(3), { showTitle: 'Escape', showSlug: 'escape' }).notes[0].href, '/shows/escape/#episodes-title');
   assert.equal(episodePlayFact(p.byId.get(2), { showTitle: 'Escape', showSlug: 'escape' }), null);
   assert.equal(listenCounter(p.byId.get(2)), null);
   assert.equal(listenCounter(p.byId.get(1)).userInteractionCount, 1185);
+});
+
+test('show Site rank fact from the API meta', () => {
+  const p = playIndex({ episodes: [{ id: 1, plays: 500, rank: 1, site_rank: 9 }], meta: { site_rank: 16, site_ranked_shows: 32 } });
+  assert.deepEqual(showRankFact(p), { label: 'Site rank', value: '#16', notes: [{ text: 'of 32 shows' }] });
+  assert.equal(showRankFact(playIndex({ episodes: [], meta: {} })), null);
 });

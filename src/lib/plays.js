@@ -15,9 +15,12 @@ export function compactCount(n) {
 
 /**
  * One show's play counts, ready for the pages.
- * rows: [{ id, number, title, plays, rank }] from the API (rank only for 25+ plays).
+ * input: the API's { episodes: [{ id, number, title, plays, rank, site_rank }], meta } (a bare array works too).
+ * Ranks (in the show and on the site) only exist for 25+ plays.
  */
-export function playIndex(rows = [], { threshold = PLAY_THRESHOLD } = {}) {
+export function playIndex(input = [], { threshold = PLAY_THRESHOLD } = {}) {
+  const rows = Array.isArray(input) ? input : (input.episodes || []);
+  const meta = Array.isArray(input) ? {} : (input.meta || {});
   const byId = new Map();
   let total = 0;
   let played = 0;
@@ -31,6 +34,7 @@ export function playIndex(rows = [], { threshold = PLAY_THRESHOLD } = {}) {
       shown,
       label: shown ? compactCount(plays) : null,
       rank: shown && r.rank ? r.rank : null,
+      siteRank: shown && r.site_rank ? r.site_rank : null,
     });
   }
   const top = rows
@@ -38,18 +42,29 @@ export function playIndex(rows = [], { threshold = PLAY_THRESHOLD } = {}) {
     .sort((a, b) => a.rank - b.rank || b.plays - a.plays)
     .slice(0, MOST_PLAYED)
     .map((r) => r.id);
-  return { byId, total, played, top, shown: total >= threshold };
+  return {
+    byId, total, played, top,
+    shown: total >= threshold,
+    siteRank: total >= threshold && meta.site_rank ? meta.site_rank : null,
+    rankedShows: meta.site_ranked_shows || 0,
+  };
 }
 
-/** The episode page's Plays fact: the count, and the rank in the show on a second line. */
+const n = (x) => Number(x).toLocaleString('en-US');
+
+/** The episode page's Plays fact: the count, then its rank in the show and on the site. */
 export function episodePlayFact(entry, { showTitle, showSlug }) {
   if (!entry || !entry.shown) return null;
-  return {
-    label: 'Plays',
-    value: entry.label,
-    note: entry.rank ? `#${entry.rank} in ${showTitle}` : null,
-    noteHref: entry.rank ? `/shows/${showSlug}/#${entry.rank <= MOST_PLAYED ? 'most-played' : 'episodes-title'}` : null,
-  };
+  const notes = [];
+  if (entry.rank) notes.push({ text: `#${n(entry.rank)} in ${showTitle}`, href: `/shows/${showSlug}/#${entry.rank <= MOST_PLAYED ? 'most-played' : 'episodes-title'}` });
+  if (entry.siteRank) notes.push({ text: `#${n(entry.siteRank)} on the site` });
+  return { label: 'Plays', value: entry.label, notes };
+}
+
+/** The show page's Site rank fact: the show's rank among all shows by lifetime plays. */
+export function showRankFact(index) {
+  if (!index?.siteRank) return null;
+  return { label: 'Site rank', value: `#${n(index.siteRank)}`, notes: index.rankedShows ? [{ text: `of ${n(index.rankedShows)} shows` }] : [] };
 }
 
 /** schema.org play count for an episode's JSON-LD (only when it is shown on the page). */

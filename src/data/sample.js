@@ -62,7 +62,7 @@ export default {
   async showDetail(slug) { return sampleDetail(slug); },
   async showEpisodes() { return []; },
   async showPeople() { return []; },
-  async showPlays() { return []; },
+  async showPlays() { return { episodes: [], meta: {} }; },
   async showEpisodeDetails() { return []; },
   async showCategories() { return []; },
   async showCharacterPortraits() { return []; },

@@ -55,7 +55,7 @@ export async function buildEpisodePages({ siteImages, assets, now = new Date(), 
   for (const card of cards) {
     if (only && !only.includes(card.slug)) continue;
     const episodes = await db.showEpisodeDetails(card.slug);
-    const plays = playIndex(db.showPlays ? await db.showPlays(card.slug) : []);
+    const plays = playIndex(db.showPlays ? await db.showPlays(card.slug) : { episodes: [], meta: {} });
     const serial = serialTitles(episodes);
     const characterHref = await characterLinks({ db, card, episodes, people });
     episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
