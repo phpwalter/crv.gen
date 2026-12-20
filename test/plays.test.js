@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compactCount, playIndex, episodePlayFact, showRankFact, listenCounter, PLAY_THRESHOLD } from '../src/lib/plays.js';
+import { compactCount, shortCount, playIndex, episodePlayFact, showRankFact, listenCounter, PLAY_THRESHOLD } from '../src/lib/plays.js';
 
 test('compactCount rounds down and abbreviates', () => {
   assert.equal(compactCount(0), '0');
@@ -44,4 +44,13 @@ test('show Site rank fact from the API meta', () => {
   const p = playIndex({ episodes: [{ id: 1, plays: 500, rank: 1, site_rank: 9 }], meta: { site_rank: 16, site_ranked_shows: 32 } });
   assert.deepEqual(showRankFact(p), { label: 'Site rank', value: '#16', notes: [{ text: 'of 32 shows' }] });
   assert.equal(showRankFact(playIndex({ episodes: [], meta: {} })), null);
+});
+
+test('shortCount uses K and M', () => {
+  assert.equal(shortCount(940), '940');
+  assert.equal(shortCount(1000), '1K');
+  assert.equal(shortCount(5870), '5.8K');
+  assert.equal(shortCount(58_463), '58K');
+  assert.equal(shortCount(1_250_000), '1.2M');
+  assert.equal(shortCount(12_900_000), '12M');
 });

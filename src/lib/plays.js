@@ -13,6 +13,15 @@ export function compactCount(n) {
   return `${m < 10 ? (Math.floor(m * 10) / 10).toFixed(1).replace(/\.0$/, '') : Math.floor(m)}M`;
 }
 
+/** K and M shorthand, rounded down: 940, 5.8K, 58K, 1.2M. For a show's total plays. */
+export function shortCount(n) {
+  const v = Math.max(0, Math.floor(Number(n) || 0));
+  const one = (x, unit) => `${x < 10 ? (Math.floor(x * 10) / 10).toFixed(1).replace(/\.0$/, '') : Math.floor(x)}${unit}`;
+  if (v < 1000) return String(v);
+  if (v < 1_000_000) return one(v / 1000, 'K');
+  return one(v / 1_000_000, 'M');
+}
+
 /**
  * One show's play counts, ready for the pages.
  * input: the API's { episodes: [{ id, number, title, plays, rank, site_rank }], meta } (a bare array works too).
