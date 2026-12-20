@@ -9,6 +9,7 @@ import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { playIndex, episodePlayFact, listenCounter } from '../lib/plays.js';
 import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
+import { episodePlayer } from '../lib/player.js';
 import { episodePath } from '../lib/episode-url.js';
 import { sharedLinks } from '../lib/shared-episode.js';
 import { episodeArt } from '../images/episodes.js';
@@ -56,11 +57,12 @@ export async function buildEpisodePages({ siteImages, assets, now = new Date(), 
     if (only && !only.includes(card.slug)) continue;
     const episodes = await db.showEpisodeDetails(card.slug);
     const plays = playIndex(db.showPlays ? await db.showPlays(card.slug) : { episodes: [], meta: {} });
+    const streams = db.showStreams ? await db.showStreams(card.slug) : new Set();
     const serial = serialTitles(episodes);
     const characterHref = await characterLinks({ db, card, episodes, people });
     episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
     for (const e of episodes) {
-      pages.push(await buildEpisodePage({ e, card, serial, personSlug, characterHref, genreSlug, plays: plays.byId.get(e.episode_id), siteImages, assets, now }));
+      pages.push(await buildEpisodePage({ e, card, serial, personSlug, characterHref, genreSlug, plays: plays.byId.get(e.episode_id), streams, siteImages, assets, now }));
     }
   }
   return pages;
@@ -80,7 +82,7 @@ async function characterLinks({ db, card, episodes, people }) {
   return characterLinker({ card, feature, chars, main });
 }
 
-async function buildEpisodePage({ e, card, serial, personSlug, characterHref = () => null, genreSlug, plays = null, siteImages, assets, now }) {
+async function buildEpisodePage({ e, card, serial, personSlug, characterHref = () => null, genreSlug, plays = null, streams = new Set(), siteImages, assets, now }) {
   const show = card;
   const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
   const urlPath = episodePath(show.slug, ref(e));
@@ -168,6 +170,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
       number: e.episode_number,
       aired,
       facts,
+      ...episodePlayer({ episodeId: e.episode_id, survives: e.survives, streams }),
       synopsis,
       arc: e.arc ? { title: e.arc.title, part: e.arc.part, of: e.arc.parts_planned } : null,
       alternateTitles: (e.alternate_titles || []).map((t) => t.title).filter(Boolean),

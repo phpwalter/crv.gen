@@ -91,6 +91,12 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
       } catch { return { episodes: [], meta: {} }; }
     }),
 
+    // Ids of the show's episodes with a stream that plays (the last stream check did not mark it broken).
+    // Optional like the plays: no answer means no players, never a failed build.
+    showStreams: (slug) => once(`streams:${slug}`, async () => {
+      try { return new Set(((await get(`/shows/${encodeURIComponent(slug)}/streams`)).data || []).map(Number)); } catch { return new Set(); }
+    }),
+
     // Every person (summary), and one person's full record.
     people: () => once('people', () => all('/people')),
     personDetail: (slug) => once(`person:${slug}`, async () => (await get(`/people/${encodeURIComponent(slug)}`)).data),

@@ -63,6 +63,7 @@ export default {
   async showEpisodes() { return []; },
   async showPeople() { return []; },
   async showPlays() { return { episodes: [], meta: {} }; },
+  async showStreams() { return new Set(); },
   async showEpisodeDetails() { return []; },
   async showCategories() { return []; },
   async showCharacterPortraits() { return []; },
