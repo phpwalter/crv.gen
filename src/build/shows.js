@@ -14,7 +14,7 @@ import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
 import { adventureContext, buildAdventurePages, characterPagesByName, characterIndex, serialsOf, adventurePeoplePages } from './feature-adventure.js';
 import { episodeGroups, hasSerials } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
-import { playIndex, compactCount, showRankFact } from '../lib/plays.js';
+import { playIndex, shortCount, showRankFact } from '../lib/plays.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
 // so the site never links to a page that isn't there.
@@ -120,7 +120,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
     episodes.length && { label: 'Episodes logged', value: episodes.length.toLocaleString('en-US') },
     c.episodes_surviving != null && episodes.length && { label: 'Surviving', value: Number(c.episodes_surviving).toLocaleString('en-US') },
     c.episodes_on_hand && { label: 'In the collection', value: Number(c.episodes_on_hand).toLocaleString('en-US') },
-    playStats.shown && { label: 'Plays', value: compactCount(playStats.total) },
+    playStats.shown && { label: 'Plays', value: shortCount(playStats.total) },
     showRankFact(playStats),
   ].filter(Boolean);
   const episodeHref = (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
