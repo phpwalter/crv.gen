@@ -127,13 +127,14 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   const c = show.completeness || {};
   const description = show.description || '';
 
+  // Every show page has the same five facts in the same order; an unknown value shows a dash.
   const facts = [
-    span && { label: 'On the air', value: span },
-    genre && { label: 'Genre', value: genre.name, href: `/genre/${genre.slug}/` },
+    { label: 'On the air', value: span || '—' },
+    genre ? { label: 'Genre', value: genre.name, href: `/genre/${genre.slug}/` } : { label: 'Genre', value: '—' },
     episodesFact(episodes.length, c),
-    playStats.shown && { label: 'Plays', value: shortCount(playStats.total) },
+    { label: 'Plays', value: shortCount(playStats.total) },
     showRankFact(playStats),
-  ].filter(Boolean);
+  ];
   const episodeHref = (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
   const byId = new Map(episodes.map((e) => [e.id, e]));
   const mostPlayed = playStats.top.map((id) => byId.get(id)).filter(Boolean).map((e) => ({
