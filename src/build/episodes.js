@@ -7,7 +7,7 @@ import { renderPage } from '../render/env.js';
 import { withShowCards } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
-import { playIndex, episodePlayLine, listenCounter } from '../lib/plays.js';
+import { playIndex, episodePlayFact, listenCounter } from '../lib/plays.js';
 import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { sharedLinks } from '../lib/shared-episode.js';
@@ -128,6 +128,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
     e.runtime_minutes && { label: 'Running time', value: `${e.runtime_minutes} minutes` },
     e.kind && e.kind !== 'Regular' && { label: 'Kind', value: e.kind },
     recordingLabel(e.recording_status) && { label: 'Recording', value: recordingLabel(e.recording_status) },
+    episodePlayFact(plays, { showTitle: show.title, showSlug: show.slug }),
   ].filter(Boolean);
 
   const crumbs = [
@@ -167,7 +168,6 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
       number: e.episode_number,
       aired,
       facts,
-      plays: episodePlayLine(plays, { showTitle: show.title, showSlug: show.slug }),
       synopsis,
       arc: e.arc ? { title: e.arc.title, part: e.arc.part, of: e.arc.parts_planned } : null,
       alternateTitles: (e.alternate_titles || []).map((t) => t.title).filter(Boolean),

@@ -41,14 +41,14 @@ export function playIndex(rows = [], { threshold = PLAY_THRESHOLD } = {}) {
   return { byId, total, played, top, shown: total >= threshold };
 }
 
-/** The episode-page line: "1.2K plays · #4 most played Escape episode". */
-export function episodePlayLine(entry, { showTitle, showSlug }) {
+/** The episode page's Plays fact: the count, and the rank in the show on a second line. */
+export function episodePlayFact(entry, { showTitle, showSlug }) {
   if (!entry || !entry.shown) return null;
   return {
-    label: `${entry.label} plays`,
-    rank: entry.rank,
-    rankLabel: entry.rank ? `#${entry.rank} most played ${showTitle} episode` : null,
-    rankHref: entry.rank ? `/shows/${showSlug}/#${entry.rank <= MOST_PLAYED ? 'most-played' : 'episodes-title'}` : null,
+    label: 'Plays',
+    value: entry.label,
+    note: entry.rank ? `#${entry.rank} in ${showTitle}` : null,
+    noteHref: entry.rank ? `/shows/${showSlug}/#${entry.rank <= MOST_PLAYED ? 'most-played' : 'episodes-title'}` : null,
   };
 }
 
