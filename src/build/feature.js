@@ -185,7 +185,7 @@ export async function featureContext({ feature, card, episodes, now }) {
 }
 
 /** /shows/<slug>/<category>/ for each category, and /shows/<slug>/episodes/ for all of them. */
-export async function buildCategoryPages({ feature, card, show, episodes, siteImages, assets, now }) {
+export async function buildCategoryPages({ feature, card, show, episodes, streams = new Set(), siteImages, assets, now }) {
   const db = await data();
   const slug = card.slug;
   const categories = (await db.showCategories(slug)).filter((c) => feature.categories?.[c.slug]);
@@ -203,6 +203,7 @@ export async function buildCategoryPages({ feature, card, show, episodes, siteIm
     status: recordingLabel(e.recording_status),
     recordingStatus: e.recording_status,
     categories: (membership.get(e.id) || []).filter((c) => nameOf.has(c)).map((c) => ({ name: nameOf.get(c), href: categoryPath(slug, c) })),
+    listen: streams.has(Number(e.id)),
   });
 
   const pages = [];

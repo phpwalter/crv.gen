@@ -57,3 +57,20 @@ test('episodesFact stacks logged, surviving and in collection', async () => {
   assert.deepEqual(episodesFact(12, {}).lines, [{ label: 'Logged', value: '12' }, { label: 'Surviving', value: '0' }, { label: 'In collection', value: '0' }]);
   assert.deepEqual(episodesFact(0, {}).lines.map((l) => l.value), ['0', '0', '0']);
 });
+
+import { byYear, episodeRows } from '../src/build/shows.js';
+
+test('byYear: oldest year first, undated last, order kept within a year', () => {
+  const rows = [
+    { id: 1, released: '1948-01-05' }, { id: 2, released: null }, { id: 3, released: '1947-12-29' }, { id: 4, released: '1948-01-12' },
+  ];
+  const g = byYear(rows);
+  assert.deepEqual(g.map((x) => x.year), ['1947', '1948', 'Date unknown']);
+  assert.deepEqual(g[1].rows.map((r) => r.id), [1, 4]);
+  assert.equal(g[2].id, 'y-unknown');
+});
+
+test('episodeRows: listen is set only for episodes with a playable stream', () => {
+  const rows = episodeRows({ card: { slug: 'x' }, episodes: [{ id: 5, episode_number: 1, title: 'A' }, { id: 6, episode_number: 2, title: 'B' }], streams: new Set([6]) });
+  assert.deepEqual(rows.map((r) => r.listen), [false, true]);
+});
