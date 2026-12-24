@@ -169,7 +169,7 @@ export async function characterIndex({ db, card, show, serials, people }) {
  * Character portraits for a show, by character id: { large, small } responsive sets, made from the
  * masters in the show's characters folder. Only publishable images; a missing master is skipped.
  */
-async function characterPortraits(db, card) {
+export async function characterPortraits(db, card) {
   const folder = await findShowFolder(config.paths.assetsMaster, card.slug, card.genre);
   const out = new Map();
   if (!folder) return out;
