@@ -86,19 +86,24 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
     ]);
     if (!show) continue;
     const feature = await loadFeature(card);
-    const page = await buildShowPage({ card, show, episodes, people, plays, streams, genre: genreBySlug.get(card.genre), feature, db, siteImages, assets, now });
+    // Main Characters and character pages: adventure shows make their own; every other show with characters gets these.
+    const panel = feature?.layout === 'adventure' ? null : await regularCharacters({ db, card, show, episodes, people });
+    const page = await buildShowPage({ card, show, episodes, people, plays, streams, genre: genreBySlug.get(card.genre), feature, panel, db, siteImages, assets, now });
     pages.push({ path: page.path, noindex: page.noindex, images: page.images });
     // Every episode on its own page; a featured show with category pages has its own "All Episodes" page.
     if (episodes.length && (!feature || feature.layout === 'adventure')) pages.push(await buildEpisodesPage({ card, show, page, siteImages, assets, now }));
     // Every show's full cast, writers and crew; an adventure-layout show makes its own where it has them.
     const own = feature?.layout === 'adventure' ? adventurePeoplePages(feature) : new Set();
     for (const kind of Object.keys(PEOPLE_PAGES)) {
-      if (!own.has(kind)) pages.push(await buildPeoplePage({ kind, card, show, episodes, people, feature, db, siteImages, assets, now }));
+      if (!own.has(kind)) pages.push(await buildPeoplePage({ kind, card, show, episodes, people, feature, panel, db, siteImages, assets, now }));
     }
     if (feature?.layout === 'adventure') pages.push(...await buildAdventurePages({ feature, card, show, episodes, db, siteImages, assets, now }));
     else if (feature) pages.push(...await buildCategoryPages({ feature, card, show, episodes, streams, siteImages, assets, now }));
-    // More characters than the show page's panel holds: all of them on /shows/<slug>/characters/ (adventure shows have their own).
-    if (feature?.layout !== 'adventure' && page.characters?.href) pages.push(await buildCharactersPage({ card, show, panel: page.characters, siteImages, assets, now }));
+    // The Characters page, and a page for each main character (adventure shows have their own).
+    if (panel) {
+      pages.push(await buildCharactersPage({ card, show, panel, siteImages, assets, now }));
+      for (const c of panel.main) pages.push(await buildCharacterPage({ card, show, panel, character: c, hasEpisodes: episodes.length > 0, siteImages, assets, now }));
+    }
   }
   return pages;
 }
@@ -116,7 +121,7 @@ export function episodesFact(logged, c = {}) {
   };
 }
 
-async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, streams = new Set(), genre, feature = null, db = null, siteImages, assets, now }) {
+async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, streams = new Set(), genre, feature = null, panel = null, db = null, siteImages, assets, now }) {
   const playStats = playIndex(plays);
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
@@ -124,7 +129,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   const { performers } = castGroups(people);
   const featured = [];
   // Character names link to the character's own page, for shows that have them.
-  const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
+  const pages = panel ? panel.pagesByName : (db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map());
   const principal = principalCast(performers, { mainPlayers: await mainPlayers({ db, card, show, episodes }), top: PRINCIPAL_CAST });
   for (const p of principal) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 3, pages) });
   const fullCast = { href: `${urlPath}cast/`, count: performers.length };
@@ -207,9 +212,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   // A featured show (feature/feature.json in its art folder) gets its own page design;
   // its episode list moves to /shows/<slug>/episodes/ and the category pages.
   let template = 'pages/show.njk';
-  context.mainChars = feature?.layout === 'adventure' ? null : characterPanel({
-    characters: show.characters || [], people, portraits: db ? await characterPortraits(db, card) : new Map(), listHref: `${urlPath}characters/`,
-  });
+  context.mainChars = panel;
   context.show.characters = [];   // shown by the Main Characters panel (mainChars, or the adventure layout's own)
   if (feature?.layout === 'adventure') {
     context.feature = await adventureContext({ feature, card, episodes, db: await data(), now });
@@ -225,7 +228,6 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   await renderPage(template, urlPath, context);
   return {
     path: urlPath,
-    characters: feature?.layout === 'adventure' ? null : context.mainChars,
     noindex: context.page.noindex,
     images: card.img ? [absolute(card.img.src)] : [],
     context,
@@ -358,14 +360,14 @@ async function mainPlayers({ db, card, show, episodes }) {
  * /shows/<slug>/cast/, /writers/ and /crew/: everyone in that section, most episodes first, each
  * linked to their page. Built for every show; an empty one says so and stays out of search.
  */
-async function buildPeoplePage({ kind, card, show, episodes, people, feature, db, siteImages, assets, now }) {
+async function buildPeoplePage({ kind, card, show, episodes, people, feature, panel = null, db, siteImages, assets, now }) {
   const label = PEOPLE_PAGES[kind];
   const showPath = `/shows/${card.slug}/`;
   const urlPath = `${showPath}${kind}/`;
   const list = [];
   if (kind === 'cast') {
     const { performers } = castGroups(people);
-    const pages = db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map();
+    const pages = panel ? panel.pagesByName : (db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map());
     for (const p of [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0) || String(a.name).localeCompare(b.name))) {
       list.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 99, pages) });
     }
@@ -403,8 +405,8 @@ async function buildPeoplePage({ kind, card, show, episodes, people, feature, db
 
 
 /**
- * /shows/<slug>/characters/: every character of a show whose Main Characters panel can't hold them all,
- * in the panel's order, each with its portrait, description and who played them.
+ * /shows/<slug>/characters/: every character of a show, in the panel's order, each with its portrait,
+ * description and who played them; main characters link to their own pages.
  */
 async function buildCharactersPage({ card, show, panel, siteImages, assets, now }) {
   const showPath = `/shows/${card.slug}/`;
@@ -423,10 +425,53 @@ async function buildCharactersPage({ card, show, panel, siteImages, assets, now 
     },
     breadcrumb: crumbs,
     show: { ...card, title: show.title, href: showPath },
-    characters: panel.all.map((c) => ({ ...c, href: null })),
+    characters: panel.all.map((c) => ({ ...c, href: c.page })),
     total: panel.total,
     jsonld: [breadcrumbLd(crumbs)],
   };
   await renderPage('pages/show-characters.njk', urlPath, context);
   return { path: urlPath, noindex: false, images: [] };
+}
+
+
+/** A regular show's characters (null without any): the panel, with episode data and portraits where there are some. */
+async function regularCharacters({ db, card, show, episodes, people }) {
+  if (!db || !(show.characters || []).length) return null;
+  const index = episodes.length ? await characterIndex({ db, card, show, serials: serialsOf(card, episodes), people: await db.people() }) : [];
+  return characterPanel({
+    characters: show.characters, people, index, portraits: await characterPortraits(db, card), base: `/shows/${card.slug}/characters/`,
+  });
+}
+
+/**
+ * /shows/<slug>/characters/<character>/: one main character, as on Adventures by Morse: portrait,
+ * description, who played them and every episode they are in (where the show's log records it).
+ */
+async function buildCharacterPage({ card, show, panel, character: c, hasEpisodes = false, siteImages, assets, now }) {
+  const showPath = `/shows/${card.slug}/`;
+  const urlPath = c.page;
+  const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, { label: show.title, href: showPath },
+    { label: 'Characters', href: panel.href }, { label: c.name }];
+  const players = c.playedBy.slice(0, 3).map((p) => p.name).join(', ');
+  const context = {
+    ...baseContext({ section: 'shows', images: siteImages, assets, now }),
+    page: {
+      title: fitTitle(`${c.name} — ${show.title} Character | ${config.siteName}`, `${c.name} — ${show.title}`, c.name),
+      description: fitDescription(c.text
+        ? `${c.name} in ${show.title}: ${c.text}${players ? ` Played by ${players}.` : ''}`
+        : `${c.name}, a character in ${show.title}${players ? `, played by ${players}` : ''}.`),
+      canonical: absolute(urlPath),
+      ogImage: absolute(c.portrait ? c.portrait.large.src : (card.img ? card.img.src : siteImages.heroOg)),
+      noindex: !c.text && !c.episodes.length,
+      bodyClass: 'page-show page-character',
+    },
+    breadcrumb: crumbs,
+    show: { ...card, title: show.title, href: showPath },
+    character: c,
+    hasEpisodes,
+    charactersHref: panel.href,
+    jsonld: [breadcrumbLd(crumbs)],
+  };
+  await renderPage('pages/show-character.njk', urlPath, context);
+  return { path: urlPath, noindex: context.page.noindex, images: [] };
 }
