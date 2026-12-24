@@ -93,10 +93,11 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
         });
         // Only when they are in a serial: someone heard only in single episodes keeps the episode table.
         if (!list.serialGroups.some((x) => x.kind === 'serial')) list.serialGroups = null;
-        const played = [...new Set(r.episodes.flatMap((e) => e.characters))];
+        // Characters from the episodes join any the show credit names (already on the line).
+        const played = [...new Set([...(r.characters || []), ...r.episodes.flatMap((e) => e.characters)])];
         if (list.serialGroups && played.length) {
-          list.line = `${list.line} · as ${characterList(played)}`;
-          list.detail = `${list.detail} · as ${characterList(played)}`;
+          list.line = showCreditLine({ ...r, characters: played });
+          list.detail = showCreditLine({ ...r, role: null, characters: played });
         }
       }
       return list;

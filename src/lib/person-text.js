@@ -1,5 +1,5 @@
 // Text for person pages: life dates, credits grouped by show, summaries, links.
-import { formatDate, dateSpan } from './show-text.js';
+import { formatDate, dateSpan, characterList } from './show-text.js';
 
 const year = (d) => (d ? Number(String(d).slice(0, 4)) : null);
 
@@ -47,7 +47,7 @@ function episodesAs(episodes, role) {
 export function creditsByShow(person) {
   const shows = new Map();
   const get = (slug, title) => {
-    if (!shows.has(slug)) shows.set(slug, { slug, title, roles: new Set(), episodes: [], years: [], showCredit: false, roleYears: new Map(), roleShowCredit: new Set() });
+    if (!shows.has(slug)) shows.set(slug, { slug, title, roles: new Set(), episodes: [], years: [], showCredit: false, roleYears: new Map(), roleShowCredit: new Set(), roleChars: new Map() });
     return shows.get(slug);
   };
   for (const c of person.show_credits || []) {
@@ -55,6 +55,11 @@ export function creditsByShow(person) {
     s.roles.add(c.role);
     s.showCredit = true;
     s.roleShowCredit.add(c.role);
+    // Parts named on the show credit itself ("As Mrs. Niles"), for the show's line on the page.
+    for (const ch of (c.characters || []).filter(Boolean)) {
+      if (!s.roleChars.has(c.role)) s.roleChars.set(c.role, []);
+      if (!s.roleChars.get(c.role).includes(ch)) s.roleChars.get(c.role).push(ch);
+    }
     s.years.push(year(c.start), year(c.end));
     addYears(s.roleYears, c.role, year(c.start), year(c.end));
   }
@@ -101,9 +106,10 @@ export function creditsByShow(person) {
       episodes: s.episodes,
       rows,
       showCredit: s.showCredit,
+      characters: [...new Set([...s.roleChars.values()].flat())],
       byRole: roles.map((role) => {
         const ry = (s.roleYears.get(role) || []).filter(Boolean);
-        return { role, showCredit: s.roleShowCredit.has(role), episodes: episodesAs(s.episodes, role),
+        return { role, showCredit: s.roleShowCredit.has(role), characters: s.roleChars.get(role) || [], episodes: episodesAs(s.episodes, role),
           first: ry.length ? Math.min(...ry) : null, last: ry.length ? Math.max(...ry) : null };
       }),
       first: ys.length ? Math.min(...ys) : null,
@@ -147,12 +153,13 @@ export function foldSerials(episodes, { foldable = () => true } = {}) {
   });
 }
 
-/** "Actor · 149 episodes · 1939–1982" for a show block. */
+/** "Actor · 149 episodes · 1939–1982" for a show block; "Actor · series credit · as Mrs. Niles" when the show credit names the part. */
 export function showCreditLine(s) {
   const roles = s.roles || (s.role ? [s.role] : []);
   const eps = s.episodes.length ? `${s.episodes.length} ${s.episodes.length === 1 ? 'episode' : 'episodes'}` : (s.showCredit ? 'series credit' : '');
   const yrs = s.first ? (s.first === s.last ? String(s.first) : `${s.first}–${s.last}`) : '';
-  return [roles.join(', '), eps, yrs].filter(Boolean).join(' · ');
+  const as = s.characters && s.characters.length ? `as ${characterList(s.characters)}` : '';
+  return [roles.join(', '), eps, yrs, as].filter(Boolean).join(' · ');
 }
 
 /** Overall summary: { roles: ['Actor'], episodes: 149, shows: 2, first, last }. */

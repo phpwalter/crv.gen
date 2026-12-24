@@ -74,3 +74,12 @@ test('episodeRows: listen is set only for episodes with a playable stream', () =
   const rows = episodeRows({ card: { slug: 'x' }, episodes: [{ id: 5, episode_number: 1, title: 'A' }, { id: 6, episode_number: 2, title: 'B' }], streams: new Set([6]) });
   assert.deepEqual(rows.map((r) => r.listen), [false, true]);
 });
+
+test('a show credit that names the part shows it on the person page line', async () => {
+  const { creditsByShow, showCreditLine } = await import('../src/lib/person-text.js');
+  const [g] = creditsByShow({ show_credits: [{ show_slug: 'abbott-and-costello', show: 'Abbott and Costello', role: 'Actor', characters: ['Mrs. Niles'] }] });
+  assert.deepEqual(g.byRole[0].characters, ['Mrs. Niles']);
+  assert.equal(showCreditLine(g), 'Actor · series credit · as Mrs. Niles');
+  const [h] = creditsByShow({ show_credits: [{ show_slug: 'x', show: 'X', role: 'Writer', characters: null }] });
+  assert.equal(showCreditLine(h), 'Writer · series credit');
+});
