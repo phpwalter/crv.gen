@@ -10,6 +10,8 @@ The site is split across five repositories:
 | **crv.fe**  | Front end: page templates, CSS, JS, site art, and the curator/admin app | HTML/CSS + vanilla JS; admin in Vue 3 + Vite |
 | **crv.assets** | Original artwork (PNG): genre cards, show cards, site art, portraits | — |
 
+Before launch (and before any big release), work through the [production checklist](PRODUCTION-CHECKLIST.md): 20 checks, each with its status in this project.
+
 ## Local layout (dev)
 
 ```
