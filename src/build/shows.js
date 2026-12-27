@@ -211,7 +211,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
     show: {
       ...card,
       title: show.title,
-      lead: lead(description),
+      lead: show.summary || lead(description),
       stock: stock({ logged: episodes.length, onHand: episodes.filter((e) => e.on_hand).length, streams: streams.size }),
       paragraphs: paragraphs(description),
       facts,
