@@ -11,7 +11,7 @@ import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
 import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
 import { episodeGroups, hasSerials, isSerialPart } from '../lib/episode-groups.js';
-import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
+import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, isBarePerson, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
 const CONCURRENCY = 8;
 
@@ -113,7 +113,7 @@ async function buildPersonPage({ person, tabs, siteImages, assets, now }) {
   const bioText = plainText(person.bio);
   const bio = paragraphs(safeInlineHtml(person.bio));     // HTML-safe; only <em>/<strong> survive
   const works = person.source_works || [];
-  const thin = !groups.length && !bio.length && !works.length;
+  const thin = isBarePerson(person, totals);
   const description = fitDescription(bioText.length > 80 ? bioText : personDescription(name, groups, totals));
 
   // The summary: one row per credit type (Actor · 1 show · 1 episode · 1951).

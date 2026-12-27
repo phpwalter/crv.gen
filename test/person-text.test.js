@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plainText, safeInlineHtml, lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, foldSerials } from '../src/lib/person-text.js';
+import { plainText, safeInlineHtml, lifeYears, lifeLine, creditsByShow, showCreditLine, creditTotals, isBarePerson, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, foldSerials } from '../src/lib/person-text.js';
 
 test('life years and line', () => {
   assert.equal(lifeYears('1916-03-16', '2004-03-02'), '1916–2004');
@@ -126,4 +126,13 @@ test('creditsByShow splits a show into one list per credit type; roleTotals give
   assert.equal(showCreditLine(g.byRole[0]), 'Actor · 1 episode · 1951');
   const t = roleTotals([g]);
   assert.deepEqual(t.map((x) => [x.role, x.shows, x.episodes]), [['Actor', 1, 1], ['Writer', 1, 3]]);
+});
+
+test('a person with only a credit or two and nothing else is kept out of search', () => {
+  assert.equal(isBarePerson({}, { shows: 1, episodes: 1 }), true);
+  assert.equal(isBarePerson({ bio: '' , source_works: [] }, { shows: 0, episodes: 0 }), true);
+  assert.equal(isBarePerson({ bio: 'Born in Ohio.' }, { shows: 1, episodes: 1 }), false);
+  assert.equal(isBarePerson({ source_works: [{ title: 'Dracula' }] }, { shows: 0, episodes: 0 }), false);
+  assert.equal(isBarePerson({}, { shows: 1, episodes: 3 }), false);
+  assert.equal(isBarePerson({}, { shows: 3, episodes: 0 }), false);
 });
