@@ -1,5 +1,7 @@
 // Shared helpers for pages that show show and genre cards.
-import { showCard, genreCard } from '../images/cards.js';
+import { data } from '../data/index.js';
+import { showCard, showBanner, genreCard, genreScene } from '../images/cards.js';
+import { stock } from '../lib/stock.js';
 
 // "1946–1951", "1952" (one year), "1982" (start only), '' (none).
 export function years(first, last) {
@@ -16,8 +18,16 @@ export const sortTitle = (t) => t.replace(/^(the|a|an)\s+/i, '').toLowerCase();
 
 /** Shows with their card image (img is null when there's no art yet: the template draws a text card). */
 export async function withShowCards(shows) {
+  const db = await data();
   const out = [];
-  for (const s of shows) out.push({ ...s, img: await showCard(s), alt: showAlt(s), sortKey: sortTitle(s.title), years: years(s.firstYear, s.lastYear) });
+  for (const s of shows) {
+    const onHand = s.episodes?.on_hand ?? 0;
+    const streams = onHand && db.showStreams ? (await db.showStreams(s.slug)).size : 0;
+    out.push({
+      ...s, img: await showCard(s), banner: await showBanner(s), scene: await genreScene(s.genre), alt: showAlt(s), sortKey: sortTitle(s.title), years: years(s.firstYear, s.lastYear),
+      stock: stock({ logged: s.episodes?.logged ?? 0, onHand, streams }),
+    });
+  }
   return out;
 }
 

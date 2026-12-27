@@ -3,7 +3,8 @@
 //   build                full site build (static files, images, pages, robots.txt, sitemap);
 //                        removes pages of people no longer on file
 //   people [slug …]      person pages (all, or the ones named); also removes pages of people no longer on file
-//   home                 daily rebuild: index.html picks and each genre page's "More genres"
+//   home                 rebuild index.html and the genre pages
+//   search               rebuild the search page and its index
 //   queue                process the database rebuild queue
 //   images               regenerate published images from crv.assets
 //   serve                local preview server for the built site
@@ -39,6 +40,7 @@ const commands = {
     const { copyStatic } = await import('./render/static.js');
     const { siteImages } = await import('./images/site.js');
     const { buildHome } = await import('./build/home.js');
+    const { buildSearch } = await import('./build/search.js');
     const { writeRobots, writeSitemap } = await import('./seo/robots.js');
     const { config } = await import('./config.js');
 
@@ -47,7 +49,7 @@ const commands = {
     const images = await siteImages();
     console.log('images   → assets/img/site/');
     const home = await buildHome({ siteImages: images, assets });
-    console.log(`home     → index.html (featured picks for ${home.date})`);
+    console.log(`home     → index.html (${home.date})`);
     const { buildGenrePages, buildGenreIndex } = await import('./build/genres.js');
     const genreIndex = await buildGenreIndex({ siteImages: images, assets });
     const genrePages = await buildGenrePages({ siteImages: images, assets });
@@ -56,6 +58,8 @@ const commands = {
     const showIndex = await buildShowIndex({ siteImages: images, assets });
     const showPages = await buildShowPages({ siteImages: images, assets });
     console.log(`shows    → shows/ and ${showPages.length} show pages (${showPages.filter((p) => p.noindex).length} kept out of search)`);
+    const search = await buildSearch({ siteImages: images, assets });
+    console.log(`search   → search/ and assets/search.json (${search.shows} shows, ${search.episodes} episodes)`);
     const { buildEpisodePages } = await import('./build/episodes.js');
     const episodePages = await buildEpisodePages({ siteImages: images, assets });
     console.log(`episodes → ${episodePages.length} episode pages (${episodePages.filter((p) => p.noindex).length} kept out of search)`);
@@ -152,7 +156,15 @@ const commands = {
     const assets = await assetUrls();
     const home = await buildHome({ siteImages: images, assets });
     const pages = await buildGenrePages({ siteImages: images, assets });
-    console.log(`index.html and ${pages.length} genre pages rebuilt (daily picks for ${home.date})`);
+    console.log(`index.html and ${pages.length} genre pages rebuilt (${home.date})`);
+  },
+
+  async search() {
+    const { assetUrls } = await import('./render/static.js');
+    const { siteImages } = await import('./images/site.js');
+    const { buildSearch } = await import('./build/search.js');
+    const n = await buildSearch({ siteImages: await siteImages(), assets: await assetUrls() });
+    console.log(`search page and index rebuilt (${n.shows} shows, ${n.episodes} episodes)`);
   },
 
   async images() {
@@ -174,7 +186,7 @@ const commands = {
 
   async queue() { notYet('queue'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|today|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
+    console.log('Usage: crv-gen <build|home|search|today|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
   },
 };
 

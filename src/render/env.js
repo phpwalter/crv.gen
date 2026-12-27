@@ -6,12 +6,21 @@ import { config } from '../config.js';
 
 let env;
 
+/** Lettering size for a cover made from a show's name, as a share of the cover's width: shorter names are larger. */
+export function coverSize(title, scale = 1) {
+  const n = String(title).length;
+  const size = n < 9 ? 20 : n < 15 ? 16 : n < 24 ? 13 : n < 34 ? 11 : 9;
+  return Math.round(size * scale * 10) / 10;
+}
+
 export function templates() {
   if (!env) {
     env = new nunjucks.Environment(
       new nunjucks.FileSystemLoader(path.join(config.paths.fe, 'templates'), { noCache: true }),
       { autoescape: true, throwOnUndefined: false, trimBlocks: true, lstripBlocks: true },
     );
+    env.addFilter('coverSize', coverSize);
+    env.addFilter('number', (n) => Number(n).toLocaleString('en-US'));
   }
   return env;
 }

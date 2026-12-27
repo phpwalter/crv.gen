@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { findShowFolder, findImage } from '../lib/assets.js';
-import { responsive, socialJpeg } from './pipeline.js';
+import { croppedResponsive, responsive, size, socialJpeg } from './pipeline.js';
 
 const SHOW_SIZES = '(max-width: 1100px) 31vw, 270px';
 // Width up to which the regular 5:4 card swaps to its wide "-mobile" art.
@@ -74,6 +74,39 @@ export async function genreCard(genre) {
   const master = await findImage(folder, genre.slug, 'card');
   if (!master) return null;
   return responsive(master, path.join('genre', genre.slug), `${genre.slug}-card`, config.images.card, GENRE_SIZES);
+}
+
+// The picture part of a genre card, without its lettering or torn edge: [left, top, width, height] of the master.
+const SCENE = { westerns: [300, 46, 885, 404], comedy: [130, 46, 1055, 404] };
+const SCENE_DEFAULT = [150, 46, 1035, 404];
+const sceneCache = new Map();
+
+/** A genre's scene (used behind its name, on its tile, and on covers of shows without art), or null. */
+export function genreScene(slug) {
+  const genre = slug || 'other';
+  if (!sceneCache.has(genre)) {
+    sceneCache.set(genre, (async () => {
+      const master = await findImage(path.join(config.paths.assetsMaster, 'genre', genre), genre, 'card')
+        // "Other" has no art of its own: it borrows Drama's masks.
+        || await findImage(path.join(config.paths.assetsMaster, 'genre', 'drama'), 'drama', 'card');
+      if (!master) return null;
+      const [left, top, width, height] = SCENE[genre] || SCENE_DEFAULT;
+      const whole = await size(master);
+      if (left + width > whole.width || top + height > whole.height) return null;
+      return croppedResponsive(master, { left, top, width, height }, path.join('genre', genre), `${genre}-scene`, [520, 1040], '(max-width: 760px) 46vw, 320px');
+    })());
+  }
+  return sceneCache.get(genre);
+}
+
+/** The wide painting at the top of a show's page (its "-mobile" card without the torn edge), or null. */
+export async function showBanner(show) {
+  const master = await findImage(await findShowFolder(config.paths.assetsMaster, show.slug, show.genre), show.slug, 'card-mobile');
+  if (!master) return null;
+  const { width, height } = await size(master);
+  const edge = Math.round(height * 0.035);
+  return croppedResponsive(master, { left: edge, top: edge, width: width - 2 * edge, height: height - 2 * edge },
+    path.join('shows', show.slug), `${show.slug}-banner`, [900, 1900], 'min(100vw - 28px, 1320px)');
 }
 
 const BANNER_SIZES = 'min(100vw - 40px, 1680px)';
