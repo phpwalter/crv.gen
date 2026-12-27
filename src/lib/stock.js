@@ -22,5 +22,13 @@ export function lead(text) {
   return t.length <= 340 ? t : `${t.slice(0, 300).replace(/\s+\S*$/, '')}…`;
 }
 
-/** "56 shows, 1 in the collection" */
-export const countLine = (shows, inCollection) => `${num(shows)} ${shows === 1 ? 'show' : 'shows'}${inCollection ? `, ${num(inCollection)} in the collection` : ''}`;
+/** "56 shows, 1 in the collection"; a genre's own page names the kind: "56 detective radio shows, …" */
+export const countLine = (shows, inCollection, [one, many] = ['show', 'shows']) => `${num(shows)} ${shows === 1 ? one : many}${inCollection ? `, ${num(inCollection)} in the collection` : ''}`;
+
+const KINDS = {
+  children: ["children's radio show", "children's radio shows"],
+  soaps: ['radio soap opera', 'radio soap operas'],
+  westerns: ['radio western', 'radio westerns'],
+};
+/** What a genre's shows are called in a sentence, [one, many]. */
+export const genreKind = ({ slug, name }) => KINDS[slug] || [`${name.toLowerCase()} radio show`, `${name.toLowerCase()} radio shows`];

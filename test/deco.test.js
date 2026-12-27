@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stock, lead, countLine } from '../src/lib/stock.js';
+import { stock, lead, countLine, genreKind } from '../src/lib/stock.js';
 import { showLook, LOOKS } from '../src/lib/show-look.js';
 import { searchIndex } from '../src/build/search.js';
 import { letters, letterOf, relatedShows } from '../src/build/shows.js';
@@ -18,6 +18,8 @@ test('"to play" is only said of episodes with a working stream', () => {
 test('count line', () => {
   assert.equal(countLine(56, 1), '56 shows, 1 in the collection');
   assert.equal(countLine(1, 0), '1 show');
+  assert.equal(countLine(56, 1, genreKind({ slug: 'detective', name: 'Detective' })), '56 detective radio shows, 1 in the collection');
+  assert.equal(countLine(12, 0, genreKind({ slug: 'westerns', name: 'Westerns' })), '12 radio westerns');
 });
 
 test('lead takes whole sentences and does not stop at an abbreviation', () => {

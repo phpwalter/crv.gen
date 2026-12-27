@@ -5,7 +5,7 @@ import { genreBanner, genreScene } from '../images/cards.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { withShowCards, withGenreCards, years } from './cards.js';
-import { countLine } from '../lib/stock.js';
+import { countLine, genreKind } from '../lib/stock.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
@@ -47,7 +47,7 @@ export async function buildGenrePages({ siteImages, assets, now = new Date() }) 
     const banner = await genreBanner(genre);
     const urlPath = `/genre/${genre.slug}/`;
     const span = yearSpan(shows);
-    const summary = shows.length ? countLine(shows.length, shows.filter((s) => s.stock.kind !== 'none').length) : '';
+    const summary = shows.length ? countLine(shows.length, shows.filter((s) => s.stock.kind !== 'none').length, genreKind(genre)) : '';
     const crumbs = [{ label: 'Home', href: '/' }, { label: 'Genres', href: '/genre/' }, { label: genre.name }];
 
     const context = {
