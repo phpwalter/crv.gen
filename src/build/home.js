@@ -39,6 +39,7 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
   const db = await data();
   const shows = await withShowCards(await db.shows());
   const collection = inCollection(shows);
+  const genres = await genreTiles();
 
   const context = {
     ...baseContext({ section: 'home', images: siteImages, assets, now }),
@@ -58,8 +59,10 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
       showCount: shows.length,
       collectionCount: collection.length,
       shows: collection.slice(0, COLLECTION_CARDS),
-      genres: (await genreTiles()).filter((g) => g.slug !== 'other'),
+      genres: genres.filter((g) => g.slug !== 'other'),
+      genreCount: genres.length,
       voices: await voices(db),
+      peopleCount: (await db.people()).length,
       letters: letters(shows.map(letterOf)),
     },
     jsonld: [
