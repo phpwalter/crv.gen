@@ -4,6 +4,7 @@ import { data } from '../data/index.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { portraitLarge } from '../images/people.js';
+import { genreTabs } from './genres.js';
 import { showCardHead } from '../images/cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
@@ -39,6 +40,7 @@ export async function buildPeopleIndex({ siteImages, assets, now = new Date() })
       bodyClass: 'page-people-list',
     },
     breadcrumb: crumbs,
+    genreTabs: await genreTabs(),
     intro,
     summary: `${people.length.toLocaleString('en-US')} people`,
     groups,
@@ -51,6 +53,7 @@ export async function buildPeopleIndex({ siteImages, assets, now = new Date() })
 export async function buildPersonPages({ siteImages, assets, now = new Date(), only = null }) {
   const db = await data();
   const people = await db.people();
+  const tabs = await genreTabs();
   const todo = people.filter((p) => !only || only.includes(p.slug));
   // A few at a time: 930 people one after another would wait on the API most of the build.
   const pages = [];
@@ -59,14 +62,14 @@ export async function buildPersonPages({ siteImages, assets, now = new Date(), o
     while (next < todo.length) {
       const summary = todo[next++];
       const person = await db.personDetail(summary.slug);
-      if (person) pages.push(await buildPersonPage({ person, siteImages, assets, now }));
+      if (person) pages.push(await buildPersonPage({ person, tabs, siteImages, assets, now }));
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   return pages.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-async function buildPersonPage({ person, siteImages, assets, now }) {
+async function buildPersonPage({ person, tabs, siteImages, assets, now }) {
   const slug = person.slug;
   const urlPath = `/people/${slug}/`;
   const name = person.full_name;
@@ -140,6 +143,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       bodyClass: 'page-person',
     },
     breadcrumb: crumbs,
+    genreTabs: tabs,
     person: {
       name,
       portrait,

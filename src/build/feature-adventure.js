@@ -23,6 +23,8 @@ import { episodeArt } from '../images/episodes.js';
 import { isWriter } from '../lib/roles.js';
 import { episodeGroups as groupEpisodes } from '../lib/episode-groups.js';
 import { isNamedCharacter } from '../lib/characters.js';
+import { genreTabs } from './genres.js';
+import { showLook } from '../lib/show-look.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
@@ -481,6 +483,8 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
         bodyClass: `page-show-section theme-noir theme-${feature.theme || 'jungle'}`,
       },
       breadcrumb: crumbs,
+      genreTabs: await genreTabs(card.genre),
+      look: showLook(card),
       show: { slug, title: show.title },
       section: { key, heading, intro, image, ...body },
       sections: SECTIONS.filter((k) => sec[k]).map((k) => ({ key: k, label: sec[k].title, href: `/shows/${slug}/${k}/`, current: k === key })),

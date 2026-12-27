@@ -21,9 +21,12 @@ export async function assetUrls() {
   const v = crypto.createHash('sha256').update(css).digest('hex').slice(0, 10);
   const deco = await fs.readFile(path.join(config.paths.fe, 'static', 'css', 'deco.css'));
   const d = crypto.createHash('sha256').update(deco).digest('hex').slice(0, 10);
+  const feature = await fs.readFile(path.join(config.paths.fe, 'static', 'css', 'feature.css'));
+  const f = crypto.createHash('sha256').update(feature).digest('hex').slice(0, 10);
   return {
     css: `/assets/css/site.css?v=${v}`,
     deco: `/assets/css/deco.css?v=${d}`,
+    feature: `/assets/css/feature.css?v=${f}`,
     img: '/assets/img',
     fonts: '/assets/fonts',
     js: '/assets/js',

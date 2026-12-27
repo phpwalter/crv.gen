@@ -15,6 +15,8 @@ import { episodePath } from '../lib/episode-url.js';
 import { formatDate, recordingLabel } from '../lib/show-text.js';
 import { localDate } from '../lib/daily-pick.js';
 import { serialTitles } from '../lib/episode-title.js';
+import { genreTabs } from './genres.js';
+import { showLook } from '../lib/show-look.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
@@ -196,13 +198,14 @@ export async function buildCategoryPages({ feature, card, show, episodes, stream
   const nameOf = new Map(categories.map((c) => [c.slug, c.name]));
 
   const row = (e) => ({
-    number: e.episode_number,
+    episode_number: e.episode_number,
     title: serial(e) || (e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null),
     href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
     date: formatDate(e.released, e.released_precision),
     status: recordingLabel(e.recording_status),
-    recordingStatus: e.recording_status,
-    categories: (membership.get(e.id) || []).filter((c) => nameOf.has(c)).map((c) => ({ name: nameOf.get(c), href: categoryPath(slug, c) })),
+    on_hand: e.on_hand,
+    // Shown small under the title.
+    arc_title: (membership.get(e.id) || []).filter((c) => nameOf.has(c)).map((c) => nameOf.get(c)).join(', '),
     listen: streams.has(Number(e.id)),
   });
 
@@ -234,6 +237,8 @@ export async function buildCategoryPages({ feature, card, show, episodes, stream
         bodyClass: `page-show-category theme-${feature.theme || 'noir'}`,
       },
       breadcrumb: crumbs,
+      genreTabs: await genreTabs(card.genre),
+      look: showLook(card),
       show: { slug, title: show.title },
       category: { slug: cat.slug, name: cat.name, heading, intro: cat.intro, count, banner: img },
       episodes: cat.episodes.map(row),
