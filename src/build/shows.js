@@ -16,7 +16,7 @@ import { characterPanel } from '../lib/show-characters.js';
 import { episodeGroups, hasSerials, mostlySerial } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
 import { showLook } from '../lib/show-look.js';
-import { stock, lead } from '../lib/stock.js';
+import { stock, lead, sourceList } from '../lib/stock.js';
 import { genreTabs } from './genres.js';
 import { playIndex, shortCount, showRankFact } from '../lib/plays.js';
 
@@ -217,7 +217,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
       facts,
       runs: (show.network_runs || []).map(runLine),
       alternateTitles: (show.alternate_titles || []).map((t) => (typeof t === 'string' ? t : t.title)).filter(Boolean),
-      sources: (show.sources || []).filter((s) => s.source || s.url),
+      sources: sourceList(show.sources),
       characters: show.characters || [],
     },
     cast: { featured, full: fullCast, writers: await section('writers', staff.writers), crew: await section('crew', staff.crew), labels: PEOPLE_PAGES },

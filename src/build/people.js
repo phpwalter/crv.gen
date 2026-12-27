@@ -10,6 +10,7 @@ import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
 import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
+import { sourceList } from '../lib/stock.js';
 import { episodeGroups, hasSerials, isSerialPart } from '../lib/episode-groups.js';
 import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, isBarePerson, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
@@ -154,7 +155,7 @@ async function buildPersonPage({ person, tabs, siteImages, assets, now }) {
       facts,
       links: outsideLinks(person.links),
       works,
-      sources: (person.sources || []).filter((s) => s.source || s.url),
+      sources: sourceList(person.sources),
     },
     groups,
     jsonld: [breadcrumbLd(crumbs), personLd({ person, urlPath, portrait: portrait?.placeholder ? null : portrait, totals, description })],

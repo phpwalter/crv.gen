@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stock, lead, countLine, genreKind } from '../src/lib/stock.js';
+import { stock, lead, countLine, genreKind, sourceList } from '../src/lib/stock.js';
 import { showLook, LOOKS } from '../src/lib/show-look.js';
 import { searchIndex } from '../src/build/search.js';
 import { letters, letterOf, relatedShows } from '../src/build/shows.js';
@@ -57,4 +57,10 @@ test('search index skips untitled episodes and links to the episode page', () =>
 
 test('cover lettering shrinks with the length of the name', () => {
   assert.ok(coverSize('Escape') > coverSize('The Adventures of Philip Marlowe'));
+});
+
+test('each source is listed once', () => {
+  const d = { source: 'Dunning', url: 'u' };
+  assert.deepEqual(sourceList([d, { ...d }, { ...d, notes: 'p. 2' }, {}]), [d, { ...d, notes: 'p. 2' }]);
+  assert.deepEqual(sourceList(null), []);
 });

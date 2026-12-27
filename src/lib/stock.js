@@ -32,3 +32,12 @@ const KINDS = {
 };
 /** What a genre's shows are called in a sentence, [one, many]. */
 export const genreKind = ({ slug, name }) => KINDS[slug] || [`${name.toLowerCase()} radio show`, `${name.toLowerCase()} radio shows`];
+
+/** The sources to list on a page: each one once, though every fact cites its own. */
+export function sourceList(sources) {
+  const seen = new Set();
+  return (sources || []).filter((s) => {
+    const key = `${s.source || ''}|${s.url || ''}|${s.notes || ''}`;
+    return (s.source || s.url) && !seen.has(key) && seen.add(key);
+  });
+}
