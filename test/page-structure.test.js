@@ -56,6 +56,29 @@ test('a look changes nothing in the body of an episode page, with or without a p
   }
 });
 
+test('a look changes nothing in the body of a person page or the list of people', async () => {
+  const assets = await assetUrls();
+  const looks = Object.keys(assets.looks);
+  const row = { number: 3, title: 'One', parts: 1, date: 'May 1946', datetime: '1946-05', href: '/e/', credits: [{ role: 'Actor', characters: ['Hero'] }] };
+  const parts = [{ kind: 'serial', title: 'Doors', count: '2 parts', episodes: [{ label: 'Part 1', href: '/e/' }] }, { kind: 'single', title: 'Two', number: 2, date: '1946', href: '/e/' }];
+  const pages = {
+    'pages/person.njk': {
+      person: { name: 'A B', portrait: { ...img, placeholder: true }, facts: [{ role: 'Actor', shows: '1 show', episodes: '1 episode', years: '1946' }], bornAs: ['C B'], aliases: [], bio: ['Text.'], links: [], works: [], sources: [] },
+      groups: [{ slug: 'x', title: 'X', card: null, lists: [{ role: 'Actor', detail: '1 episode', episodes: [{}], rows: [row] }, { role: 'Writer', detail: '2 episodes', episodes: [{}], rows: [], serialGroups: parts }] }],
+    },
+    'pages/person-list.njk': { intro: 'Text.', groups: [{ letter: 'B', people: [{ slug: 'a-b', sortName: 'B, A' }] }] },
+  };
+  for (const [template, extra] of Object.entries(pages)) {
+    const [first, ...rest] = looks.map((look) => templates().render(template, { ...context(look, assets), ...extra }));
+    for (const html of rest) assert.equal(body(html), body(first));
+    assert.ok(!/ style=/.test(body(first)), 'no style attribute');
+    assert.ok(!new RegExp(`\\b(${looks.join('|')})\\b`).test(body(first)), 'no look is named in the body');
+  }
+  const html = templates().render('pages/person.njk', { ...context('gold', assets), ...pages['pages/person.njk'] });
+  assert.match(html, /<time datetime="1946-05">May 1946<\/time>/);
+  assert.match(html, /<h5>Doors <small>2 parts<\/small><\/h5>/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {

@@ -9,7 +9,7 @@ import { showCardHead } from '../images/cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
-import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
+import { paragraphs, characterList, formatDate, isoDate } from '../lib/show-text.js';
 import { sourceList } from '../lib/stock.js';
 import { episodeGroups, hasSerials, isSerialPart } from '../lib/episode-groups.js';
 import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, isBarePerson, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
@@ -38,10 +38,10 @@ export async function buildPeopleIndex({ siteImages, assets, now = new Date() })
       description: fitDescription(intro),
       canonical: absolute('/people/'),
       ogImage: absolute(siteImages.heroOg),
-      bodyClass: 'page-people-list',
     },
     breadcrumb: crumbs,
     genreTabs: await genreTabs(),
+    look: 'gold',
     intro,
     summary: `${people.length.toLocaleString('en-US')} people`,
     groups,
@@ -86,7 +86,7 @@ async function buildPersonPage({ person, tabs, siteImages, assets, now }) {
       const list = { role: r.role, line: showCreditLine(r), detail: showCreditLine({ ...r, role: null }), episodes: r.episodes, rows: [], serialGroups: null };
       if (!r.episodes.length) return list;
       list.rows = foldSerials(r.episodes, { foldable: (e) => parts.has(e.id) })
-        .map((row) => ({ ...row, href: episodePath(g.slug, row.ref) }));
+        .map((row) => ({ ...row, href: episodePath(g.slug, row.ref), datetime: row.parts === 1 && row.date ? isoDate(row.sortDate, row.precision) : '' }));
       if (serials) {
         // A show with serials lists their episodes by serial, as on the show page (only the parts they're in).
         // The table's Character column goes, so the characters they played join the line above.
@@ -141,10 +141,10 @@ async function buildPersonPage({ person, tabs, siteImages, assets, now }) {
       ogImage: absolute(portrait && !portrait.placeholder ? portrait.src : siteImages.heroOg),   // never the placeholder
       ogType: 'profile',
       noindex: thin,
-      bodyClass: 'page-person',
     },
     breadcrumb: crumbs,
     genreTabs: tabs,
+    look: 'gold',
     person: {
       name,
       portrait,
