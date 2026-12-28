@@ -60,6 +60,9 @@ const commands = {
     console.log(`shows    → shows/ and ${showPages.length} show pages (${showPages.filter((p) => p.noindex).length} kept out of search)`);
     const search = await buildSearch({ siteImages: images, assets });
     console.log(`search   → search/ and assets/search.json (${search.shows} shows, ${search.episodes} episodes)`);
+    const { buildCurate } = await import('./build/curate.js');
+    await buildCurate({ siteImages: images, assets });
+    console.log('curate   → curate/');
     const { buildEpisodePages } = await import('./build/episodes.js');
     const episodePages = await buildEpisodePages({ siteImages: images, assets });
     console.log(`episodes → ${episodePages.length} episode pages (${episodePages.filter((p) => p.noindex).length} kept out of search)`);
