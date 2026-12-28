@@ -54,12 +54,12 @@ export async function buildShowIndex({ siteImages, assets, now = new Date() }) {
 
   const context = {
     ...baseContext({ section: 'shows', images: siteImages, assets, now }),
+    look: 'gold',
     page: {
       title: fitTitle(`Old-Time Radio Shows A–Z | ${config.siteName}`, 'Old-Time Radio Shows A–Z'),
       description: fitDescription(intro),
       canonical: absolute('/shows/'),
       ogImage: absolute(siteImages.heroOg),
-      bodyClass: 'page-show-list',
     },
     breadcrumb: crumbs,
     intro,

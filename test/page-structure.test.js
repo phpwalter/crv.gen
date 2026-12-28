@@ -111,6 +111,13 @@ async function sameInEveryLook(template, extra) {
 }
 const listed = { slug: 'x', title: 'X', letter: 'X', genre: 'comedy', years: '1946', firstYear: 1946, img: null, scene: img, alt: 'Cover', stock: { count: 1, total: 2, pct: 50, label: '1 of 2 in collection' } };
 
+test('a look changes nothing in the body of the show list', async () => {
+  const html = await sameInEveryLook('pages/show-list.njk', { shows: [listed, { ...listed, slug: 'y', img }], letters: [{ id: 'l-X', label: 'X' }], genres: [{ slug: 'comedy', name: 'Comedy' }] });
+  assert.match(html, /<li id="l-X"><h2>X<\/h2><\/li>/);
+  assert.match(html, /<li data-genre="comedy" data-recordings="1" data-year="1946"><a href="\/shows\/x\/" data-art="none">/);
+  assert.match(html, /<a href="\/shows\/y\/">/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
