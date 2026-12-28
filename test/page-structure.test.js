@@ -20,6 +20,15 @@ const context = (look, assets) => ({
   mostPlayed: [], mainChars: null, cast: { featured: [person], full: staff.full, writers: staff, crew: staff }, related: [{ ...show(), img, alt: 'X' }],
 });
 const page = (look, assets) => templates().render('pages/show.njk', context(look, assets));
+const episode = (look, assets, player) => templates().render('pages/episode.njk', {
+  ...context(look, assets), genre: 'adventure', show: { slug: 'x', title: 'X', img, alt: 'X' },
+  episode: {
+    label: 'One', number: 1, art: { ...img, alt: 'A door' }, arc: { part: 1, of: 2, title: 'Doors' }, player, off: player ? null : 'Not available to play yet',
+    facts: [{ label: 'First aired', value: 'May 1946', datetime: '1946-05', notes: [] }], synopsis: ['Text.'], alternateTitles: [], genres: [],
+    cast: [], crew: [{ name: 'A B', slug: 'a-b', role: 'Writer' }], characters: [], adaptations: [], remakes: [], otherProductions: [],
+    airings: [{ date: 'May 4, 1946', datetime: '1946-05-04', type: 'original' }], sources: [], prev: null, next: { href: '/e/', label: 'Two', number: 2 },
+  },
+});
 const body = (html) => html.slice(html.indexOf('<body'));
 
 test('a look changes the style sheets of a show page and nothing in its body', async () => {
@@ -31,6 +40,20 @@ test('a look changes the style sheets of a show page and nothing in its body', a
   assert.ok(!new RegExp(`\\b(${looks.join('|')})\\b`).test(body(first)), 'no look is named in the body');
   assert.match(first, /<time datetime="1946-05">May 1946<\/time>/);
   assert.match(first, /<li data-audio="play">/);
+});
+
+test('a look changes nothing in the body of an episode page, with or without a player', async () => {
+  const assets = await assetUrls();
+  const looks = Object.keys(assets.looks);
+  for (const player of [null, { episodeId: 7, apiUrl: '/api', key: 'k' }]) {
+    const [first, ...rest] = looks.map((look) => episode(look, assets, player));
+    for (const html of rest) assert.equal(body(html), body(first));
+    assert.ok(!/ style=/.test(body(first)), 'no style attribute');
+    assert.ok(!new RegExp(`\\b(${looks.join('|')})\\b`).test(body(first)), 'no look is named in the body');
+    assert.match(first, /<time datetime="1946-05-04">May 4, 1946<\/time>/);
+    assert.equal(first.includes('data-episode="7"'), Boolean(player));
+    assert.equal(first.includes('js/player.js'), Boolean(player));
+  }
 });
 
 test('every genre has a look with style sheets', async () => {

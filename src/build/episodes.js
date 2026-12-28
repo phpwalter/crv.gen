@@ -10,7 +10,7 @@ import { showLook } from '../lib/show-look.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { playIndex, episodePlayFact, listenCounter } from '../lib/plays.js';
-import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
+import { formatDate, isoDate, recordingLabel, paragraphs } from '../lib/show-text.js';
 import { episodePlayer } from '../lib/player.js';
 import { episodePath } from '../lib/episode-url.js';
 import { sharedLinks } from '../lib/shared-episode.js';
@@ -38,6 +38,7 @@ export function episodeLabel(e, serial = null) {
 export function airingRows(airings) {
   return (airings || []).map((a) => ({
     date: formatDate(a.date, 'day'),
+    datetime: isoDate(a.date),
     time: a.time ? `${String(a.time).slice(0, 5)}${a.time_zone ? ` ${a.time_zone}` : ''}` : '',
     network: a.network || '',
     station: a.station || '',
@@ -129,7 +130,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
     e.episode_number != null && { label: 'Episode', value: `No. ${e.episode_number}` },
     shared.home && { label: 'Also', value: `${shared.home.show} No. ${shared.home.number}`, href: shared.home.href },
     ...shared.presentedAs.map((p) => ({ label: 'Also', value: `${p.show}${p.number != null ? ` No. ${p.number}` : ''}`, href: p.showHref })),
-    aired && { label: 'First aired', value: aired },
+    aired && { label: 'First aired', value: aired, datetime: isoDate(e.released, e.released_precision || 'day') },
     e.runtime_minutes && { label: 'Running time', value: `${e.runtime_minutes} minutes` },
     e.kind && e.kind !== 'Regular' && { label: 'Kind', value: e.kind },
     recordingLabel(e.recording_status) && { label: 'Recording', value: recordingLabel(e.recording_status) },
@@ -168,6 +169,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
     genreTabs: tabs,
     look: showLook(show),
     show: { slug: show.slug, title: show.title, img: show.img, alt: show.alt },
+    genre: show.genre,
     episode: {
       label,
       art,
