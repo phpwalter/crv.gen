@@ -7,7 +7,7 @@ import { portraitThumb } from '../images/people.js';
 import { withShowCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
-import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters, principalCast, staffGroups, staffLine } from '../lib/show-text.js';
+import { formatDate, isoDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters, principalCast, staffGroups, staffLine } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
@@ -265,6 +265,7 @@ export function episodeRows({ card, episodes, serial = () => null, playStats = {
     partInTitle: !!serial(e),
     href: LINKED.episodes ? episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) : null,
     date: formatDate(e.released, e.released_precision),
+    datetime: isoDate(e.released, e.released_precision),
     status: recordingLabel(e.recording_status),
     plays: playStats.byId.get(e.id)?.label || null,
     listen: streams.has(Number(e.id)),

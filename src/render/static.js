@@ -23,7 +23,19 @@ export async function assetUrls() {
   const d = crypto.createHash('sha256').update(deco).digest('hex').slice(0, 10);
   const feature = await fs.readFile(path.join(config.paths.fe, 'static', 'css', 'feature.css'));
   const f = crypto.createHash('sha256').update(feature).digest('hex').slice(0, 10);
+  // Pages on the fixed structure (layouts/page.njk): base.css, then the sheets of the page's look.
+  const sheet = async (file) => {
+    const text = await fs.readFile(path.join(config.paths.fe, 'static', 'css', file));
+    return `/assets/css/${file}?v=${crypto.createHash('sha256').update(text).digest('hex').slice(0, 10)}`;
+  };
+  const house = await sheet('house.css');
+  const looks = {};
+  for (const file of await fs.readdir(path.join(config.paths.fe, 'static', 'css', 'looks'))) {
+    looks[path.basename(file, '.css')] = [house, await sheet(`looks/${file}`)];
+  }
   return {
+    base: await sheet('base.css'),
+    looks,
     css: `/assets/css/site.css?v=${v}`,
     deco: `/assets/css/deco.css?v=${d}`,
     feature: `/assets/css/feature.css?v=${f}`,

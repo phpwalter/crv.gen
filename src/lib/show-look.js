@@ -1,5 +1,6 @@
 // The look of a show's own pages: a default for each genre, and one line here for a show that
-// should differ. Each look is a `.lk-<name>` block in crv.fe static/css/deco.css.
+// should differ. Each look is a style sheet in crv.fe static/css/looks, for the show page itself,
+// and a `.lk-<name>` block in static/css/deco.css for the pages not yet on the fixed structure.
 export const LOOKS = Object.freeze(['comic', 'noir', 'tv', 'gothic', 'western', 'playbill', 'mystery', 'jungle', 'parlor', 'harbor']);
 
 const BY_GENRE = Object.freeze({
