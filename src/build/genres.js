@@ -52,6 +52,7 @@ export async function buildGenrePages({ siteImages, assets, now = new Date() }) 
 
     const context = {
       ...baseContext({ section: 'genres', images: siteImages, assets, now }),
+      look: 'gold',
       genreTabs: await genreTabs(genre.slug),
       page: {
         title: fitTitle(
@@ -63,7 +64,6 @@ export async function buildGenrePages({ siteImages, assets, now = new Date() }) 
         canonical: absolute(urlPath),
         ogImage: absolute(banner ? banner.og : siteImages.heroOg),
         noindex: shows.length === 0,                 // no thin, empty pages in search results
-        bodyClass: 'page-genre',
       },
       breadcrumb: crumbs,
       genre: { ...genre, scene: await genreScene(genre.slug), summary },
@@ -94,13 +94,13 @@ export async function buildGenreIndex({ siteImages, assets, now = new Date() }) 
   const intro = 'Mystery, comedy, westerns, science fiction and more: browse the collection by the kind of story you want to hear.';
   const context = {
     ...baseContext({ section: 'genres', images: siteImages, assets, now }),
+    look: 'gold',
     genreTabs: await genreTabs(),
     page: {
       title: `Old-Time Radio Genres | ${config.siteName}`,
       description: fitDescription(intro),
       canonical: absolute('/genre/'),
       ogImage: absolute(siteImages.heroOg),
-      bodyClass: 'page-genre-list',
     },
     breadcrumb: crumbs,
     intro,

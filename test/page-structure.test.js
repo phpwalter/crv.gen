@@ -125,6 +125,13 @@ test('a look changes nothing in the body of a list of episodes', async () => {
   assert.match(html, /Recordings 1<\/button>/);
 });
 
+test('a look changes nothing in the body of the genre pages', async () => {
+  const genre = { slug: 'comedy', name: 'Comedy', summary: '1 show', intro: 'Text.', scene: img, shows: 1, inCollection: 1 };
+  assert.match(await sameInEveryLook('pages/genre.njk', { genre, shows: [listed] }), /<cite data-lettering="\d+">X<\/cite> <small>1946<\/small>/);
+  assert.match(await sameInEveryLook('pages/genre.njk', { genre, shows: [] }), /are being added/);
+  assert.match(await sameInEveryLook('pages/genre-list.njk', { intro: 'Text.', genres: [genre] }), /1 show<span>, 1 in the collection<\/span>/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
