@@ -143,6 +143,12 @@ test('a look changes nothing in the body of the search page', async () => {
   assert.match(await sameInEveryLook('pages/search.njk', {}), /<div id="results" aria-live="polite">/);
 });
 
+test('a look changes nothing in the body of the curator form', async () => {
+  const html = await sameInEveryLook('pages/curate.njk', { apiUrl: '/v1', images: { curator: img }, shows: [{ slug: 'x', title: 'X' }] });
+  assert.match(html, /<p class="trap" aria-hidden="true">/);
+  assert.match(html, /<option value="X" data-slug="x">/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
