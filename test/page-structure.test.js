@@ -79,6 +79,26 @@ test('a look changes nothing in the body of a person page or the list of people'
   assert.match(html, /<h5>Doors <small>2 parts<\/small><\/h5>/);
 });
 
+test('a look changes nothing in the body of the cast and character pages', async () => {
+  const assets = await assetUrls();
+  const looks = Object.keys(assets.looks);
+  const main = { show: { slug: 'x', title: 'X', href: '/shows/x/', genre: 'comedy' }, linked: { people: true } };
+  const hero = { name: 'Hero', anchor: 'c1', text: 'Text.', playedBy: [{ name: 'A B', href: '/people/a-b/', count: 2 }], portrait: { small: img, large: img, credit: 'Artwork' }, episodes: [{ number: 1, title: 'One', href: '/e/', mentioned: true }] };
+  const pages = {
+    'pages/show-cast.njk': { list: { kind: 'cast', title: 'Cast', heading: 'Full cast', count: '1 performer' }, cast: [person] },
+    'pages/show-characters.njk': { characters: [hero], total: 1 },
+    'pages/show-character.njk': { character: hero, charactersHref: '/shows/x/characters/' },
+  };
+  for (const [template, extra] of Object.entries(pages)) {
+    const [first, ...rest] = looks.map((look) => templates().render(template, { ...context(look, assets), ...main, ...extra }));
+    for (const html of rest) assert.equal(body(html), body(first));
+    assert.ok(!/ style=/.test(body(first)), 'no style attribute');
+    assert.ok(!new RegExp(`\\b(${looks.join('|')})\\b`).test(body(first)), 'no look is named in the body');
+    if (template === 'pages/show-characters.njk') assert.match(first, /<li id="c1">/);
+    if (template === 'pages/show-character.njk') assert.match(first, /Portrait: Artwork/);
+  }
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
