@@ -99,6 +99,18 @@ test('a look changes nothing in the body of the cast and character pages', async
   }
 });
 
+/** The page in the gold look, after checking that every other look has the same body. */
+async function sameInEveryLook(template, extra) {
+  const assets = await assetUrls();
+  const looks = Object.keys(assets.looks);
+  const [first, ...rest] = ['gold', ...looks.filter((l) => l !== 'gold')].map((look) => templates().render(template, { ...context(look, assets), ...extra }));
+  for (const html of rest) assert.equal(body(html), body(first));
+  assert.ok(!/ style=/.test(body(first)), 'no style attribute');
+  assert.ok(!new RegExp(`\\b(${looks.join('|')})\\b`).test(body(first).replace(/ src="[^"]*"/g, '')), 'no look is named in the body');
+  return first;
+}
+const listed = { slug: 'x', title: 'X', letter: 'X', genre: 'comedy', years: '1946', firstYear: 1946, img: null, scene: img, alt: 'Cover', stock: { count: 1, total: 2, pct: 50, label: '1 of 2 in collection' } };
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
