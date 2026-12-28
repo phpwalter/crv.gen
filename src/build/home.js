@@ -43,6 +43,7 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
 
   const context = {
     ...baseContext({ section: 'home', images: siteImages, assets, now }),
+    look: 'gold',
     genreTabs: await genreTabs(),
     page: {
       isHome: true,
@@ -53,7 +54,6 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
       description: DESCRIPTION,
       canonical: absolute('/'),
       ogImage: absolute(siteImages.heroOg),
-      bodyClass: 'page-home',
     },
     home: {
       showCount: shows.length,

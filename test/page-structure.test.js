@@ -132,6 +132,13 @@ test('a look changes nothing in the body of the genre pages', async () => {
   assert.match(await sameInEveryLook('pages/genre-list.njk', { intro: 'Text.', genres: [genre] }), /1 show<span>, 1 in the collection<\/span>/);
 });
 
+test('a look changes nothing in the body of the home page', async () => {
+  const home = { showCount: 2, collectionCount: 1, genreCount: 1, peopleCount: 1200, shows: [{ ...listed, img }], genres: [{ slug: 'comedy', name: 'Comedy', shows: 2, scene: img }], voices: [{ slug: 'a-b', name: 'A B', shows: 2, portrait: img }], letters: [{ id: 'l-X', label: 'X' }] };
+  const html = await sameInEveryLook('pages/home.njk', { home });
+  assert.match(html, /See all 1,200/);
+  assert.match(html, /<a href="\/shows\/#l-X">X<\/a>/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
