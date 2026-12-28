@@ -6,12 +6,18 @@ import { config } from '../config.js';
 
 let env;
 
+/** JSON for a <script> block: "<" is escaped so stored text such as "</script>" cannot end the block. */
+export function jsonLd(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
 export function templates() {
   if (!env) {
     env = new nunjucks.Environment(
-      new nunjucks.FileSystemLoader(path.join(config.paths.fe, 'templates'), { noCache: true }),
+      new nunjucks.FileSystemLoader(path.join(config.paths.fe, 'templates')),
       { autoescape: true, throwOnUndefined: false, trimBlocks: true, lstripBlocks: true },
     );
+    env.addFilter('jsonLd', jsonLd);
   }
   return env;
 }
