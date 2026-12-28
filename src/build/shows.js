@@ -311,7 +311,6 @@ async function buildEpisodesPage({ card, show, page, siteImages, assets, now }) 
       canonical: absolute(urlPath),
       ogImage: c.page.ogImage,
       noindex: false,
-      bodyClass: 'page-show-episodes',
     },
     breadcrumb: crumbs,
     genreTabs: await genreTabs(card.genre),

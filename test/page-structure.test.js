@@ -118,6 +118,13 @@ test('a look changes nothing in the body of the show list', async () => {
   assert.match(html, /<a href="\/shows\/y\/">/);
 });
 
+test('a look changes nothing in the body of a list of episodes', async () => {
+  const episodes = [{ number: 1, title: 'One', href: '/e/', status: '' }, { number: 2, title: 'Two', href: '/f/', status: '' }];
+  const html = await sameInEveryLook('pages/show-episodes.njk', { show: { slug: 'x', title: 'X', stock: { count: 1 } }, episodes });
+  assert.match(html, /data-page="episodes" data-show="x"/);
+  assert.match(html, /Recordings 1<\/button>/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
