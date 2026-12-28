@@ -139,6 +139,10 @@ test('a look changes nothing in the body of the home page', async () => {
   assert.match(html, /<a href="\/shows\/#l-X">X<\/a>/);
 });
 
+test('a look changes nothing in the body of the search page', async () => {
+  assert.match(await sameInEveryLook('pages/search.njk', {}), /<div id="results" aria-live="polite">/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {

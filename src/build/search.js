@@ -29,6 +29,7 @@ export async function buildSearch({ siteImages, assets, now = new Date() }) {
 
   await renderPage('pages/search.njk', '/search/', {
     ...baseContext({ section: 'search', images: siteImages, assets, now }),
+    look: 'gold',
     genreTabs: await genreTabs(),
     page: {
       title: `Search | ${config.siteName}`,
@@ -36,7 +37,6 @@ export async function buildSearch({ siteImages, assets, now = new Date() }) {
       canonical: absolute('/search/'),
       ogImage: absolute(siteImages.heroOg),
       noindex: true,
-      bodyClass: 'page-search',
     },
   });
   return { shows: index.s.length, episodes: index.e.length };
