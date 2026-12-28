@@ -26,7 +26,7 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     }
     const body = await res.json().catch(() => null);
     if (!res.ok) {
-      throw new Error(`API ${res.status} for ${path}: ${body?.error?.message || res.statusText}`);
+      throw Object.assign(new Error(`API ${res.status} for ${path}: ${body?.error?.message || res.statusText}`), { status: res.status });
     }
     return body;
   }
@@ -83,18 +83,26 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     showCharacterPortraits: (slug) => once(`character-portraits:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/character-portraits`)).data),
     episode: (id) => once(`episode:${id}`, async () => (await get(`/episodes/${id}`)).data),
     showPeople: (slug) => once(`people:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/people`)).data),
-    // Lifetime plays and rank per episode. Optional: no stats means no counts on the pages, never a failed build.
+    // Lifetime plays and rank per episode. A 404 means no stats, so no counts on the pages; any other error stops the build.
     showPlays: (slug) => once(`plays:${slug}`, async () => {
       try {
         const body = await get(`/shows/${encodeURIComponent(slug)}/plays`);
         return { episodes: body.data || [], meta: body.meta || {} };
-      } catch { return { episodes: [], meta: {} }; }
+      } catch (err) {
+        if (err.status !== 404) throw err;
+        return { episodes: [], meta: {} };
+      }
     }),
 
     // Ids of the show's episodes with a stream that plays (the last stream check did not mark it broken).
-    // Optional like the plays: no answer means no players, never a failed build.
+    // A 404 means none, like the plays; any other error stops the build rather than publish pages without players.
     showStreams: (slug) => once(`streams:${slug}`, async () => {
-      try { return new Set(((await get(`/shows/${encodeURIComponent(slug)}/streams`)).data || []).map(Number)); } catch { return new Set(); }
+      try {
+        return new Set(((await get(`/shows/${encodeURIComponent(slug)}/streams`)).data || []).map(Number));
+      } catch (err) {
+        if (err.status !== 404) throw err;
+        return new Set();
+      }
     }),
 
     // Every person (summary), and one person's full record.

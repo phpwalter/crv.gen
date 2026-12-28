@@ -85,6 +85,16 @@ test('errors name the endpoint and the API message', async () => {
   await assert.rejects(api.genres(), /API 403 for \/genres: API key does not allow "read"/);
 });
 
+test('plays and streams: 404 means none, any other error is passed on', async () => {
+  const none = createApiProvider({ url: 'http://api.test/v1', key: 'k', fetchImpl: fakeApi({}).fetchImpl });
+  assert.deepEqual(await none.showPlays('x'), { episodes: [], meta: {} });
+  assert.equal((await none.showStreams('x')).size, 0);
+  const down = () => response(500, { error: { status: 500, message: 'down' } });
+  const broken = createApiProvider({ url: 'http://api.test/v1', key: 'k', fetchImpl: fakeApi({ '/shows/x/plays': down, '/shows/x/streams': down }).fetchImpl });
+  await assert.rejects(broken.showPlays('x'), /API 500/);
+  await assert.rejects(broken.showStreams('x'), /API 500/);
+});
+
 test('needs a URL and a key', () => {
   assert.throws(() => createApiProvider({ url: 'http://api.test/v1', key: '' }), /CRV_API_KEY/);
 });

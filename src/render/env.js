@@ -13,13 +13,19 @@ export function coverSize(title, scale = 1) {
   return Math.round(size * scale * 10) / 10;
 }
 
+/** JSON for a <script> block: "<" is escaped so stored text such as "</script>" cannot end the block. */
+export function jsonLd(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
 export function templates() {
   if (!env) {
     env = new nunjucks.Environment(
-      new nunjucks.FileSystemLoader(path.join(config.paths.fe, 'templates'), { noCache: true }),
+      new nunjucks.FileSystemLoader(path.join(config.paths.fe, 'templates')),
       { autoescape: true, throwOnUndefined: false, trimBlocks: true, lstripBlocks: true },
     );
     env.addFilter('coverSize', coverSize);
+    env.addFilter('jsonLd', jsonLd);
     env.addFilter('number', (n) => Number(n).toLocaleString('en-US'));
   }
   return env;

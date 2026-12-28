@@ -4,7 +4,7 @@ import { stock, lead, countLine, genreKind, sourceList } from '../src/lib/stock.
 import { showLook, LOOKS } from '../src/lib/show-look.js';
 import { searchIndex } from '../src/build/search.js';
 import { letters, letterOf, relatedShows } from '../src/build/shows.js';
-import { coverSize } from '../src/render/env.js';
+import { coverSize, jsonLd, templates } from '../src/render/env.js';
 
 test('"to play" is only said of episodes with a working stream', () => {
   assert.equal(stock({ logged: 1399, onHand: 787, streams: 787 }).label, '787 of 1,399 to play');
@@ -13,6 +13,16 @@ test('"to play" is only said of episodes with a working stream', () => {
   assert.equal(stock({ logged: 1, onHand: 1, streams: 1 }).label, '1 episode to play');
   assert.deepEqual(stock({ logged: 78 }), { kind: 'none', count: 0, total: 78, percent: 0, label: 'No audio yet' });
   assert.equal(stock({ logged: 0, onHand: 5 }).label, 'All 5 in collection');
+});
+
+test('stored text cannot end the JSON-LD script block', () => {
+  const item = { name: '</script><script>alert(1)</script>' };
+  assert.ok(!jsonLd(item).includes('<'));
+  assert.deepEqual(JSON.parse(jsonLd(item)), item);
+  for (const layout of ['base', 'deco']) {
+    const html = templates().render(`layouts/${layout}.njk`, { jsonld: [item], site: {}, page: {}, assets: {} });
+    assert.ok(html.includes('\\u003c/script>') && !html.includes('<script>alert(1)'), layout);
+  }
 });
 
 test('count line', () => {
