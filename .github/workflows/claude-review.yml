@@ -49,7 +49,7 @@ jobs:
           git diff HEAD^1 HEAD > .review/change.diff
           gh pr view "$PR" --json title,body --jq '"# \(.title)\n\n\(.body)"' > .review/description.md
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
-            --jq '.[] | select(.user.login == env.GITHUB_REPOSITORY_OWNER or .user.login == "github-actions[bot]") | "## \(.user.login), \(.created_at)\n\n\(.body)\n"' > .review/comments.md
+            --jq '.[] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .user.login == "github-actions[bot]") | "## \(.user.login), \(.created_at)\n\n\(.body)\n"' > .review/comments.md
 
       - id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
