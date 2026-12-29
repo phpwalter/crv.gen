@@ -6,7 +6,7 @@ import { genreTabs } from './genres.js';
 
 const NOTICES = [
   ['privacy', 'Privacy Policy', `What ${config.siteName} collects, why, who else receives it, and how to have it corrected or deleted.`],
-  ['cookies', 'Cookie Notice', `${config.siteName} sets no cookies. What that means, and which outside services your browser contacts.`],
+  ['cookies', 'Cookie Notice', `${config.siteName} sets no cookies and saves nothing in your browser.`],
 ];
 
 export async function buildNotices({ siteImages, assets, now = new Date() }) {
