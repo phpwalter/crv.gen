@@ -149,6 +149,11 @@ test('a look changes nothing in the body of the curator form', async () => {
   assert.match(html, /<option value="X" data-slug="x">/);
 });
 
+test('a look changes nothing in the body of the privacy policy and cookie notice', async () => {
+  assert.match(await sameInEveryLook('pages/cookies.njk', {}), /<h1>Cookie Notice<\/h1>/);
+  assert.match(await sameInEveryLook('pages/privacy.njk', {}), /<h1>Privacy Policy<\/h1>/);
+});
+
 test('every genre has a look with style sheets', async () => {
   const { looks } = await assetUrls();
   for (const genre of ['adventure', 'children', 'detective', 'mystery', 'horror', 'comedy', 'variety', 'science-fiction', 'westerns', 'soaps', null]) {
