@@ -34,6 +34,7 @@ export async function assetUrls() {
     looks[path.basename(file, '.css')] = [house, await sheet(`looks/${file}`)];
   }
   return {
+    fontFaces: await sheet('fonts.css'),
     base: await sheet('base.css'),
     looks,
     css: `/assets/css/site.css?v=${v}`,

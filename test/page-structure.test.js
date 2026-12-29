@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { templates } from '../src/render/env.js';
 import { assetUrls } from '../src/render/static.js';
 import { showLook } from '../src/lib/show-look.js';
@@ -152,6 +153,17 @@ test('a look changes nothing in the body of the curator form', async () => {
 test('a look changes nothing in the body of the privacy policy and cookie notice', async () => {
   assert.match(await sameInEveryLook('pages/cookies.njk', {}), /<h1>Cookie Notice<\/h1>/);
   assert.match(await sameInEveryLook('pages/privacy.njk', {}), /<h1>Privacy Policy<\/h1>/);
+});
+
+test('the layouts load fonts from the site only, and every font file is there', async () => {
+  const assets = await assetUrls();
+  for (const layout of ['page', 'deco']) {
+    const html = templates().render(`layouts/${layout}.njk`, { ...context('comic', assets), jsonld: [] });
+    assert.ok(html.includes(`href="${assets.fontFaces}"`), layout);
+    assert.ok(!/<link[^>]+href="https?:/.test(html.replace(/<link rel="canonical"[^>]*>/, '')), layout);
+  }
+  const css = await fs.readFile(new URL('../../crv.fe/static/css/fonts.css', import.meta.url), 'utf8');
+  for (const [, file] of css.matchAll(/url\("\.\.\/fonts\/(.+?)"\)/g)) await fs.access(new URL(`../../crv.fe/static/fonts/${file}`, import.meta.url));
 });
 
 test('every genre has a look with style sheets', async () => {
