@@ -65,7 +65,7 @@ A small copy for trying a design without building the whole site. It has the hom
 | `npm run design -- full [slug …]` | The same, and the episode, people and character pages of every listed show, or of the ones named |
 | `npm run design -- voices` | The same as `npm run design`, after picking eight other actors |
 
-It needs `MAIN_SITE_URL` (the main site, already built and running), and an `OUTPUT_PATH` and `SITE_URL` of its own. Set them in the shell, not in `.env`: without `MAIN_SITE_URL` the command stops, so it cannot write over the main site.
+It needs `MAIN_SITE_URL` (the main site, already built and running), and an `OUTPUT_PATH` and `SITE_URL` of its own. Set them in the shell, not in `.env`: the command stops when `MAIN_SITE_URL` is empty or the same as `SITE_URL`, so it cannot write over the main site.
 
 ## Scheduled tasks (Windows)
 

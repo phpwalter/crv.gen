@@ -16,9 +16,9 @@ import { buildSearchPage } from './search.js';
 const LIST = new URL('../../design.json', import.meta.url);
 const VOICES = 8;
 
-// Without this the command would write its short home page over the main site's.
+// Without this the command could write its short home page over the main site's, and remove shows from it.
 function onlyForDesign() {
-  if (!config.mainSiteUrl) throw new Error('The design site needs MAIN_SITE_URL (the site that has all the pages), and its own OUTPUT_PATH and SITE_URL.');
+  if (!config.mainSiteUrl || config.mainSiteUrl === config.siteUrl) throw new Error('The design site needs MAIN_SITE_URL (the site that has all the pages), and its own OUTPUT_PATH and SITE_URL.');
 }
 
 /**
