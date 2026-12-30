@@ -29,7 +29,37 @@ repositories and this machine on that date; update it as work lands.
 | 19 | Code review | Every change goes on a branch and a PR, but PRs are merged straight away with no second reviewer. | ⬜ | Decide who reviews what, at least for API and database changes |
 | 20 | Security testing | None run. | ⬜ | Before launch: an automated scan of the API and site (OWASP top 10), and a check of the key-request flow |
 
+## UI features under review
+
+Walter listed these on 2026-12-29 for the website and the phone designs. Each row records what exists today
+and the recommended approach. **Decision** marks rows that wait on Walter.
+
+**Status:** ✅ done · 🟡 partly done · ⬜ not started · ❓ waiting on a decision
+
+| # | Feature | Where | Recommended approach | Status (2026-12-29) |
+|---|---------|-------|----------------------|---------------------|
+| U1 | 404 page | Both | The generator builds `404.html` (header, search box, popular shows, `noindex`); Apache serves it with `ErrorDocument 404`. Also fix the links that already 404: About, the footer links and `/search/`. | ⬜ No 404 page; the preview server sends a bare 404 |
+| U2 | Understandable error messages | Both | One short list of messages, each saying what happened and what to do, used by the player, search and later forms. No raw technical errors on screen. | ⬜ The player shows raw messages |
+| U3 | Input validation, UI and database | Both | The database decides what is valid (constraints and checks); the API returns errors per field with a plain message; pages mirror the same rules with HTML form checks so mistakes show before sending. Matters most for the admin app and any contact or account forms. Ties in with check 3. | 🟡 12 migrations carry database checks and the API maps them to proper errors; the site has one input (search) |
+| U4 | Error tracking | Both | A small API endpoint that stores browser errors, player failures and failed builds in the database (keeps the API-only rule). Alternative: self-hosted GlitchTip. No personal data. Ties in with check 11. | ⬜ None |
+| U5 | Sticky header | Both | Desktop: header stays and shrinks after scrolling. Phone: the 60 pt header hides on scroll down and returns on scroll up, since the tab bar stays at the bottom. | ⬜ Not sticky |
+| U6 | Hover states | Desktop, tablet | Audit for consistency; every hover gets a matching keyboard-focus style; limit hover to devices with a mouse (`@media (hover: hover)`) so it doesn't stick after a tap. | 🟡 58 hover rules, written ad hoc |
+| U7 | Card grows into the next screen | Both | Browser page transitions (cross-document view transitions): the show card grows into the show page's header. A few lines of CSS; Firefox navigates normally. | ⬜ Not used |
+| U8 | Loading animation | Both | Only where there's a real wait: the player while audio buffers, and search results. No whole-page loader. | 🟡 The player has a loading state |
+| U9 | Animate icons when tapped | Phone | A small press-and-release on tab-bar and play buttons; the active tab's icon fills in. Off when the phone asks for less motion. | ⬜ |
+| U10 | Fonts served locally only | Both | EB Garamond is self-hosted. Add a test that fails the build if any page links to Google Fonts. Gaps: Latin subset only (accented names fall back) and no 600 italic. | 🟡 Self-hosted; no build check yet |
+| U11 | Search at the bottom right, opening the keyboard | Phone | Clashes with the bottom tab bar and mini-player. Options: search button in the header (as in the phone designs), floating just above the mini-player, or a fifth tab. The search page has to be built first; Pagefind (search index built at generation time, no server) fits. | ❓ Decision: placement |
+| U12 | Swipe left and right to switch tabs | Phone | Only applies if the show page uses tabs (phone design A). Competes with the iPhone's edge swipe for Back and the strips that scroll sideways. If used: native snap scrolling in the content area only, tabs stay tappable. | ❓ Decision: design A or B |
+| U13 | Like button that buzzes | Phone | Vibration works on Android (Galaxy S24), not on iPhone, which gets the animation only. Belongs to the My Radio tab: save on the phone first, to an account if sign-in comes later. | ❓ Decision: where likes are kept |
+| U14 | Switch that bounces when it lands | Both | Build with the first setting that needs a switch (autoplay next episode, theme); reduced-motion fallback. | ⬜ No switches yet |
+
+**Related decision:** a player that keeps playing while moving between pages (like YouTube) does not work on
+separate static pages, because the audio stops on each page load. It needs the site to run as one continuous
+app, or the player kept in a frame that stays loaded. Decide this before the phone build, since it affects
+U7 and the mini-player.
+
 ## How to use this list
 
 - Before launch, every row should be ✅ or have a written reason why it isn't needed yet.
+- When a UI feature above lands or a decision is made, update its row in the same PR.
 - When a change touches one of these areas (a new endpoint, a new secret, a new table), check its row and update the status here in the same PR.
