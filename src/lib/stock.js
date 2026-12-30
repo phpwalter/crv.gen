@@ -17,6 +17,7 @@ export function stock({ logged = 0, onHand = 0, streams = 0 } = {}) {
 /** What became of a show's episodes: { total, parts: [{ kind, count, label, x, width }] }. x and width are percent of the bar,
  *  at least 1 wide so a few episodes still show. Episodes nobody has recorded as surviving or lost are "Not Known". */
 export function survival(logged, { episodes_surviving = 0, episodes_on_hand = 0, episodes_lost = 0 } = {}) {
+  if (!logged) return { total: 0, parts: [] };
   const [surviving, have, lost] = [episodes_surviving, episodes_on_hand, episodes_lost].map((n) => Number(n) || 0);
   const parts = [
     { kind: 'have', count: have, label: 'In Our Collection' },

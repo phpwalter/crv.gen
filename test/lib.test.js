@@ -56,7 +56,7 @@ test('survival splits the episodes into ours, elsewhere, lost and not known', as
   assert.deepEqual(counts(12, {}), ['0 In Our Collection', '12 Not Known']);
   assert.deepEqual(survival(4, { episodes_surviving: '3', episodes_on_hand: '1' }).parts.map((p) => [p.x, p.width]), [[0, 25], [25, 50], [75, 25]]);
   assert.ok(survival(782, { episodes_surviving: 743, episodes_on_hand: 2 }).parts[0].width > 0.9, 'two of 782 can still be seen');
-  assert.equal(survival(0).total, 0);
+  assert.deepEqual(survival(0, { episodes_surviving: 5 }), { total: 0, parts: [] });
 });
 
 import { byYear, episodeRows } from '../src/build/shows.js';
