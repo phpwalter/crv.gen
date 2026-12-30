@@ -351,7 +351,6 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   const episodeGroups = groupEpisodes(episodes, { hrefOf: (e) => episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }), serialHref });
 
   return {
-    factsInHeader: true,
     episodeGroups,
     characters: {
       main: mainCharacters(chars, serials, episodes.length)

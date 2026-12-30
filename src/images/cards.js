@@ -106,7 +106,7 @@ export async function showBanner(show) {
   const { width, height } = await size(master);
   const edge = Math.round(height * 0.035);
   return croppedResponsive(master, { left: edge, top: edge, width: width - 2 * edge, height: height - 2 * edge },
-    path.join('shows', show.slug), `${show.slug}-banner`, [900, 1900], 'min(100vw - 28px, 1320px)');
+    path.join('shows', show.slug), `${show.slug}-banner`, [560, 1120], '(max-width: 760px) calc(100vw - 28px), (max-width: 1100px) 42vw, 560px');
 }
 
 const BANNER_SIZES = 'min(100vw - 40px, 1680px)';

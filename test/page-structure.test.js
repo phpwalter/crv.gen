@@ -159,14 +159,14 @@ test('a look changes nothing in the body of a show page with a featured episode,
   const groups = [{ kind: 'serial', title: 'Doors', href: '/d/', count: '2 parts', episodes: [{ label: 'Part 1', href: '/e/' }] }];
   const tiles = [{ href: '/s/', name: 'Stories', count: '8 serials', image: img }, { href: '/w/', name: 'Writers', count: '1 writer', image: null }];
   const featured = { label: 'Featured Episode', title: 'One', href: '/e/', date: 'May 4, 1946', datetime: '1946-05-04', teaser: 'Text.', image: img, player: null };
-  const feature = { banner: img, featured, episodeGroups: groups, sections: { title: null, intro: null, tiles }, factsInHeader: true };
+  const feature = { banner: img, featured, episodeGroups: groups, sections: { title: null, intro: null, tiles } };
   const html = await sameInEveryLook('pages/show-feature.njk', { feature });
   assert.match(html, /<header>\s*<figure class="banner">[^]*?<h1>X<\/h1>[^]*?<dl>/);
   assert.match(html, /<time datetime="1946-05-04">May 4, 1946<\/time>/);
   assert.match(html, /<h3><a href="\/d\/">Doors<\/a> <small>2 parts<\/small><\/h3>/);
   assert.ok(!html.includes('js/player.js'));
   const host = { greeting: 'Come in.', text: 'Text.', name: 'A B', href: '/people/a-b/', ...img, alt: 'A B' };
-  const anthology = await sameInEveryLook('pages/show-feature.njk', { feature: { ...feature, factsInHeader: false, episodeGroups: [], host, featured: { ...featured, player: { episodeId: 7, apiUrl: '/api', key: 'k' } } } });
+  const anthology = await sameInEveryLook('pages/show-feature.njk', { feature: { ...feature, episodeGroups: [], host, featured: { ...featured, player: { episodeId: 7, apiUrl: '/api', key: 'k' } } } });
   assert.ok(anthology.includes('js/player.js') && !anthology.includes('id="episodes"'));
 
   const hero = { name: 'Hero', anchor: 'c1', text: 'Text.', note: 'A note.', href: '/h/', playedBy: [{ name: 'A B', href: '/people/a-b/', count: 2 }], episodes: [{}], episodeGroups: groups, portrait: { small: img } };
