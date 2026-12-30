@@ -163,7 +163,6 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
       canonical: absolute(shared.home ? shared.home.href : urlPath),
       ogImage: absolute(art ? art.og : show.img ? show.img.src : siteImages.heroOg),
       noindex: thin,
-      bodyClass: 'page-episode',
     },
     breadcrumb: crumbs,
     genreTabs: tabs,

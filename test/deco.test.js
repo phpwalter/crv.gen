@@ -19,7 +19,7 @@ test('stored text cannot end the JSON-LD script block', () => {
   const item = { name: '</script><script>alert(1)</script>' };
   assert.ok(!jsonLd(item).includes('<'));
   assert.deepEqual(JSON.parse(jsonLd(item)), item);
-  for (const layout of ['base', 'deco']) {
+  for (const layout of ['base', 'page']) {
     const html = templates().render(`layouts/${layout}.njk`, { jsonld: [item], site: {}, page: {}, assets: {} });
     assert.ok(html.includes('\\u003c/script>') && !html.includes('<script>alert(1)'), layout);
   }

@@ -155,13 +155,47 @@ test('a look changes nothing in the body of the privacy policy and cookie notice
   assert.match(await sameInEveryLook('pages/privacy.njk', {}), /<h1>Privacy Policy<\/h1>/);
 });
 
-test('the layouts load fonts from the site only, and every font file is there', async () => {
-  const assets = await assetUrls();
-  for (const layout of ['page', 'deco']) {
-    const html = templates().render(`layouts/${layout}.njk`, { ...context('comic', assets), jsonld: [] });
-    assert.ok(html.includes(`href="${assets.fontFaces}"`), layout);
-    assert.ok(!/<link[^>]+href="https?:/.test(html.replace(/<link rel="canonical"[^>]*>/, '')), layout);
+test('a look changes nothing in the body of a show page with a featured episode, or of its section and category pages', async () => {
+  const groups = [{ kind: 'serial', title: 'Doors', href: '/d/', count: '2 parts', episodes: [{ label: 'Part 1', href: '/e/' }] }];
+  const tiles = [{ href: '/s/', name: 'Stories', count: '8 serials', image: img }, { href: '/w/', name: 'Writers', count: '1 writer', image: null }];
+  const featured = { label: 'Featured Episode', title: 'One', href: '/e/', date: 'May 4, 1946', datetime: '1946-05-04', teaser: 'Text.', image: img, player: null };
+  const feature = { banner: img, featured, episodeGroups: groups, sections: { title: null, intro: null, tiles }, factsInHeader: true };
+  const html = await sameInEveryLook('pages/show-feature.njk', { feature });
+  assert.match(html, /<header>\s*<figure class="banner">[^]*?<h1>X<\/h1>[^]*?<dl>/);
+  assert.match(html, /<time datetime="1946-05-04">May 4, 1946<\/time>/);
+  assert.match(html, /<h3><a href="\/d\/">Doors<\/a> <small>2 parts<\/small><\/h3>/);
+  assert.ok(!html.includes('js/player.js'));
+  const host = { greeting: 'Come in.', text: 'Text.', name: 'A B', href: '/people/a-b/', ...img, alt: 'A B' };
+  const anthology = await sameInEveryLook('pages/show-feature.njk', { feature: { ...feature, factsInHeader: false, episodeGroups: [], host, featured: { ...featured, player: { episodeId: 7, apiUrl: '/api', key: 'k' } } } });
+  assert.ok(anthology.includes('js/player.js') && !anthology.includes('id="episodes"'));
+
+  const hero = { name: 'Hero', anchor: 'c1', text: 'Text.', note: 'A note.', href: '/h/', playedBy: [{ name: 'A B', href: '/people/a-b/', count: 2 }], episodes: [{}], episodeGroups: groups, portrait: { small: img } };
+  const nav = [{ label: 'Stories', href: '/s/', current: true }];
+  const kinds = {
+    stories: { serials: [{ title: 'Doors', href: '/d/', count: '2 parts', teaser: 'Text.' }] },
+    serial: { parts: [{ part: 1, title: 'One', href: '/e/', number: 3, synopsis: 'Text.' }], characters: [hero], charactersHref: '/c/', prev: null, next: { title: 'Two', href: '/t/' } },
+    characters: { main: [hero], groups: [{ title: 'Doors', href: '/d/', characters: [{ ...hero, anchor: 'c2' }] }] },
+    character: { character: hero, groups, credit: 'Artwork', charactersHref: '/c/', image: img },
+    people: { groups: [{ role: 'Writer', people: [{ ...person, as: null }] }] },
+  };
+  for (const [kind, extra] of Object.entries(kinds)) {
+    const page = await sameInEveryLook('pages/show-section.njk', { section: { kind, heading: 'Doors', intro: 'Text.', ...extra }, sections: nav });
+    assert.match(page, /<h1>Doors<\/h1>/);
+    assert.match(page, /aria-current="page">Stories/);
   }
+
+  const rows = [{ href: '/e/', title: 'One', episode_number: 3, arc_title: 'Horror', on_hand: true, date: 'May 1946', datetime: '1946-05' }, { href: '/t/', title: 'Two' }];
+  const category = await sameInEveryLook('pages/show-category.njk', { category: { slug: 'horror', heading: 'X: Horror', intro: 'Text.', banner: img }, episodes: rows, tiles });
+  assert.match(category, /data-page="episodes" data-show="x" data-category="horror"/);
+  assert.match(category, /Recordings 1<\/button>/);
+  assert.match(category, /<nav id="sections"/);
+});
+
+test('the layout loads fonts from the site only, and every font file is there', async () => {
+  const assets = await assetUrls();
+  const html = templates().render('layouts/page.njk', { ...context('comic', assets), jsonld: [] });
+  assert.ok(html.includes(`href="${assets.fontFaces}"`));
+  assert.ok(!/<link[^>]+href="https?:/.test(html.replace(/<link rel="canonical"[^>]*>/, '')));
   const css = await fs.readFile(new URL('../../crv.fe/static/css/fonts.css', import.meta.url), 'utf8');
   for (const [, file] of css.matchAll(/url\("\.\.\/fonts\/(.+?)"\)/g)) await fs.access(new URL(`../../crv.fe/static/fonts/${file}`, import.meta.url));
 });

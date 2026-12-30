@@ -198,7 +198,6 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
       canonical: absolute(urlPath),
       ogImage: absolute(card.img ? card.img.src : siteImages.heroOg),
       noindex: !description && episodes.length === 0,   // nothing yet but a title: keep it out of search
-      bodyClass: 'page-show',
     },
     breadcrumb: crumbs,
     linked: LINKED,
@@ -232,22 +231,21 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
     allSerialGroups: groups,
     jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, people, description: metaDescription })],
   };
-  // A featured show (feature/feature.json in its art folder) gets its own page design;
+  // A featured show (feature/feature.json in its art folder) opens with a featured episode and links to its sections;
   // its episode list moves to /shows/<slug>/episodes/ and the category pages.
   let template = 'pages/show.njk';
   context.mainChars = panel;
   context.show.characters = [];   // shown by the Main Characters panel (mainChars, or the adventure layout's own)
-  if (feature?.layout === 'adventure') {
-    context.feature = await adventureContext({ feature, card, episodes, db: await data(), now });
-    context.page.bodyClass = `page-show page-feature theme-noir theme-${context.feature.theme}`;
-    if (context.feature.hero) context.page.ogImage = absolute(context.feature.hero.src);
-    template = 'pages/show-feature-adventure.njk';
-  } else if (feature) {
-    context.feature = await featureContext({ feature, card, episodes, now });
-    context.page.bodyClass = `page-show page-feature theme-${context.feature.theme}`;
+  if (feature) {
+    const adventure = feature.layout === 'adventure';
+    context.feature = adventure ? await adventureContext({ feature, card, episodes, db: await data(), now }) : await featureContext({ feature, card, episodes, now });
+    if (adventure) {
+      context.mainChars = context.feature.characters;
+      if (context.feature.banner) context.page.ogImage = absolute(context.feature.banner.src);
+    }
+    context.related = [];
     template = 'pages/show-feature.njk';
   }
-  if (feature?.layout === 'adventure') context.mainChars = context.feature.characters || null;
   await renderPage(template, urlPath, context);
   return {
     path: urlPath,
