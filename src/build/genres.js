@@ -23,9 +23,16 @@ export async function genreTiles() {
   return out.sort((a, b) => (a.slug === 'other') - (b.slug === 'other') || b.shows - a.shows || a.name.localeCompare(b.name));
 }
 
-/** The tabs under the header; `current` is the genre of the page. */
+/** The top menu: genres from A to Z, then "All" for every show. "Other" is not offered. */
+export function menuTabs(genres, current = null) {
+  const own = genres.filter((g) => g.slug !== 'other').sort((a, b) => a.name.localeCompare(b.name))
+    .map((g) => ({ name: g.name, href: `/genre/${g.slug}/`, current: g.slug === current }));
+  return [...own, { name: 'All', href: '/shows/', current: current === 'all' }];
+}
+
+/** The tabs under the header; `current` is the genre of the page, or 'all' on the list of every show. */
 export async function genreTabs(current = null) {
-  return (await genreTiles()).map((g) => ({ name: g.name, href: `/genre/${g.slug}/`, current: g.slug === current }));
+  return menuTabs(await genreTiles(), current);
 }
 
 // "1930–1962" across a list of shows; '' when there are none.
