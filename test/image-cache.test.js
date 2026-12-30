@@ -39,3 +39,13 @@ test('hasSize spots an output made by an older crop', async () => {
   assert.equal(await hasSize(path.join(dir, 'missing.webp'), { width: 1, height: 1 }), false);
   await fs.rm(dir, { recursive: true, force: true });
 });
+
+test('a file checked with hasSize can be overwritten straight after (no open handle left)', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'crv-cache-'));
+  const file = path.join(dir, 'b.webp');
+  await sharp({ create: { width: 40, height: 20, channels: 3, background: '#000' } }).webp().toFile(file);
+  assert.equal(await hasSize(file, { width: 10, height: 5 }), false);
+  await sharp({ create: { width: 10, height: 5, channels: 3, background: '#fff' } }).webp().toFile(file);
+  assert.equal(await hasSize(file, { width: 10, height: 5 }), true);
+  await fs.rm(dir, { recursive: true, force: true });
+});

@@ -3,10 +3,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
-/** True when the image file at `file` is exactly `expect.width` × `expect.height` pixels. */
+/**
+ * True when the image file at `file` is exactly `expect.width` × `expect.height` pixels.
+ * Reads the file into memory first: sharp keeps a file it opened by path open in its cache,
+ * and on Windows an open file can't be overwritten when the output is then rebuilt.
+ */
 export async function hasSize(file, expect) {
   try {
-    const { width, height } = await sharp(file).metadata();
+    const { width, height } = await sharp(await fs.readFile(file)).metadata();
     return width === expect.width && height === expect.height;
   } catch {
     return false;
