@@ -64,6 +64,20 @@ test('shows: every page, years from dates, genre slug', async () => {
   assert.equal(calls.filter((c) => c.url.includes('/shows')).length, 2, 'cached');
 });
 
+test('the original run replaces the air dates where there is one, in the list and the detail', async () => {
+  const run = (first, last) => ({ first_aired: '1951-05-28', last_aired: '1972-10-05', original_first_aired: first, original_last_aired: last });
+  const listed = (first, last) => Object.fromEntries(Object.entries(run(first, last)).map(([k, date]) => [k, date && { date, precision: 'day' }]));
+  const { fetchImpl } = fakeApi({
+    '/shows': () => ({ data: [{ ...shows[0], ...listed('1951-05-28', '1960-01-28') }, { ...shows[1], ...listed(null, null) }], meta: { next_offset: null } }),
+    '/shows/goon-show': () => ({ data: run('1951-05-28', '1960-01-28') }),
+    '/shows/suspense': () => ({ data: run(null, null) }),
+  });
+  const api = createApiProvider({ url: 'http://api.test/v1', key: 'k', fetchImpl });
+  assert.deepEqual((await api.shows()).map((s) => s.lastYear), [1960, 1972]);
+  assert.equal((await api.showDetail('goon-show')).last_aired, '1960-01-28');
+  assert.equal((await api.showDetail('suspense')).last_aired, '1972-10-05');
+});
+
 test('stats: counts from the API, decades from show years', async () => {
   const { fetchImpl } = fakeApi(routes);
   const api = createApiProvider({ url: 'http://api.test/v1', key: 'k', fetchImpl });

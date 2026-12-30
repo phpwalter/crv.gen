@@ -56,7 +56,7 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
       .filter((g) => g.description || g.show_count > 0)
       .map((g) => ({ slug: g.slug, name: g.name, intro: g.description || '', showCount: g.show_count }))),
 
-    shows: () => once('shows', async () => (await all('/shows')).map((s) => ({
+    shows: () => once('shows', async () => (await all('/shows')).map(originalRun).map((s) => ({
       id: s.id,
       slug: s.slug,
       title: s.title,
@@ -70,7 +70,7 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     }))),
 
     // One show: full record, every episode (paged by the API), cast and crew.
-    showDetail: (slug) => once(`show:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}`)).data),
+    showDetail: (slug) => once(`show:${slug}`, async () => originalRun((await get(`/shows/${encodeURIComponent(slug)}`)).data)),
     showEpisodes: (slug) => once(`episodes:${slug}`, () => all(`/shows/${encodeURIComponent(slug)}/episodes?sort=number`)),
     // Every full episode record of a show (500 per call), for episode pages.
     showEpisodeDetails: (slug) => all(`/shows/${encodeURIComponent(slug)}/episodes?detail=full`, 500),
@@ -123,6 +123,13 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     }),
   };
   return provider;
+}
+
+/** A show with its original run as its air dates, where the database has one: later revivals are left out. */
+function originalRun(show) {
+  return show.original_first_aired
+    ? { ...show, first_aired: show.original_first_aired, last_aired: show.original_last_aired }
+    : show;
 }
 
 function year(date) {

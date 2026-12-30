@@ -1,4 +1,5 @@
-// Search: /assets/search.json (every show and episode, read by static/js/search.js) and the /search/ page.
+// Search: /assets/search.json (every show and episode) and /assets/search-people.json (every actor and character),
+// read by static/js/search.js, and the /search/ page.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
@@ -8,6 +9,9 @@ import { renderPage } from '../render/env.js';
 import { episodeSlug } from '../lib/episode-url.js';
 import { withShowCards } from './cards.js';
 import { genreTabs } from './genres.js';
+import { loadFeature } from './feature.js';
+import { characterIndex, serialsOf } from './feature-adventure.js';
+import { isNamedCharacter } from '../lib/characters.js';
 
 /** Compact rows: shows [slug, title, genre name, years, stock label, stock kind]; episodes [show index, title, URL slug, year, 1 = on file]. */
 export function searchIndex(shows, episodesOf, genreName = new Map()) {
@@ -16,6 +20,34 @@ export function searchIndex(shows, episodesOf, genreName = new Map()) {
     .filter((ep) => ep.title && ep.title.toLowerCase() !== 'unknown')
     .map((ep) => [i, ep.title, episodeSlug({ number: ep.episode_number, title: ep.title, id: ep.id }), ep.released ? Number(String(ep.released).slice(0, 4)) : 0, ep.on_hand ? 1 : 0]));
   return { s, e };
+}
+
+/**
+ * Compact rows for the actor and character searches; a show is its index in searchIndex().s.
+ * a: performers [slug, name, show indexes, most episodes first]; c: characters [show index, name, id on the
+ * show's Characters page, or 0 when they have no entry there].
+ * `peopleOf`: show slug -> /shows/{slug}/people rows. `charactersOf`: show slug -> [{ id, name }].
+ */
+export function peopleIndex(shows, peopleOf, charactersOf) {
+  const actors = new Map();
+  shows.forEach((x, i) => (peopleOf.get(x.slug) || []).filter((p) => p.role?.performer && p.slug).forEach((p) => {
+    if (!actors.has(p.slug)) actors.set(p.slug, { name: p.name, shows: new Map() });
+    const own = actors.get(p.slug).shows;
+    own.set(i, Math.max(own.get(i) || 0, p.episodes || 0));
+  }));
+  return {
+    a: [...actors].map(([slug, x]) => [slug, x.name, [...x.shows].sort((p, q) => q[1] - p[1] || p[0] - q[0]).map(([i]) => i)]),
+    c: shows.flatMap((x, i) => (charactersOf.get(x.slug) || []).map((c) => [i, c.name, c.id])),
+  };
+}
+
+/** A show's characters for the search. The adventure layout lists only named characters heard in an episode. */
+async function searchCharacters(db, card, show) {
+  const all = (show.characters || []).filter((c) => c?.name).map((c) => ({ id: c.character_id, name: c.name }));
+  if (!all.length || (await loadFeature(card))?.layout !== 'adventure') return all;
+  const serials = serialsOf(card, await db.showEpisodes(card.slug));
+  const listed = new Set((await characterIndex({ db, card, show, serials, people: await db.people() })).map((c) => c.id));
+  return all.filter((c) => isNamedCharacter(c.name)).map((c) => ({ ...c, id: listed.has(c.id) ? c.id : 0 }));
 }
 
 export async function buildSearch({ siteImages, assets, now = new Date() }) {
@@ -27,17 +59,26 @@ export async function buildSearch({ siteImages, assets, now = new Date() }) {
   const index = searchIndex(shows, episodes, names);
   await fs.writeFile(path.join(config.paths.output, 'assets', 'search.json'), JSON.stringify(index), 'utf8');
 
+  const people = new Map();
+  const characters = new Map();
+  for (const s of shows) {
+    people.set(s.slug, await db.showPeople(s.slug));
+    characters.set(s.slug, await searchCharacters(db, s, await db.showDetail(s.slug)));
+  }
+  const cast = peopleIndex(shows, people, characters);
+  await fs.writeFile(path.join(config.paths.output, 'assets', 'search-people.json'), JSON.stringify(cast), 'utf8');
+
   await renderPage('pages/search.njk', '/search/', {
     ...baseContext({ section: 'search', images: siteImages, assets, now }),
     look: 'gold',
     genreTabs: await genreTabs(),
     page: {
       title: `Search | ${config.siteName}`,
-      description: 'Search the radio shows and episodes in the Classic Radio Vault.',
+      description: 'Search the shows, episodes, actors and characters in the Classic Radio Vault.',
       canonical: absolute('/search/'),
       ogImage: absolute(siteImages.heroOg),
       noindex: true,
     },
   });
-  return { shows: index.s.length, episodes: index.e.length };
+  return { shows: index.s.length, episodes: index.e.length, actors: cast.a.length, characters: cast.c.length };
 }

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stock, lead, countLine, genreKind, sourceList } from '../src/lib/stock.js';
 import { showLook, LOOKS } from '../src/lib/show-look.js';
-import { searchIndex } from '../src/build/search.js';
+import { peopleIndex, searchIndex } from '../src/build/search.js';
+import { menuTabs } from '../src/build/genres.js';
 import { letters, letterOf, relatedShows } from '../src/build/shows.js';
 import { coverSize, jsonLd, templates } from '../src/render/env.js';
 
@@ -63,6 +64,23 @@ test('search index skips untitled episodes and links to the episode page', () =>
   const { s, e } = searchIndex(shows, episodes, new Map([['adventure', 'Adventure']]));
   assert.equal(s[0][2], 'Adventure');
   assert.deepEqual(e, [[0, 'Three Skeleton Key', '042-three-skeleton-key', 1949, 1]]);
+});
+
+test('the actor and character searches list performers once, with the shows they did most in first', () => {
+  const actor = (slug, episodes, performer = true) => ({ slug, name: slug.toUpperCase(), episodes, role: { performer } });
+  const { a, c } = peopleIndex([{ slug: 'x' }, { slug: 'y' }],
+    new Map([['x', [actor('ann', 2), actor('bob', 9, false)]], ['y', [actor('ann', 0), actor('ann', 7)]]]),
+    new Map([['y', [{ id: 5, name: 'Hero' }]]]));
+  assert.deepEqual(a, [['ann', 'ANN', [1, 0]]]);
+  assert.deepEqual(c, [[1, 'Hero', 5]]);
+});
+
+test('the top menu runs from A to Z and ends with All, never Other', () => {
+  const tabs = menuTabs([{ slug: 'westerns', name: 'Westerns' }, { slug: 'comedy', name: 'Comedy' }, { slug: 'other', name: 'Other' }], 'comedy');
+  assert.deepEqual(tabs.map((x) => x.name), ['Comedy', 'Westerns', 'All']);
+  assert.deepEqual(tabs.map((x) => x.current), [true, false, false]);
+  assert.equal(tabs.at(-1).href, '/shows/');
+  assert.equal(menuTabs([], 'all')[0].current, true);
 });
 
 test('cover lettering shrinks with the length of the name', () => {

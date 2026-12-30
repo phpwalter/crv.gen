@@ -175,7 +175,7 @@ export async function featureContext({ feature, card, episodes, now }) {
   const sized = (f, base, widths, sizes) => featureImage(feature, slug, f, base, widths, sizes);
   await publishPaintedArt(feature, slug, [['mic', hero.mic, [300, 602]], ['welcome', welcome.art, [352, 703]]]);
   return {
-    banner: await sized(hero.title, 'title', [387], '(max-width: 1100px) 34vw, 420px'),
+    banner: card.banner,
     host: welcome.host ? {
       greeting: welcome.art?.alt || '', text: welcome.text || '',
       ...(await sized(welcome.host, 'host', [270, 539], '(max-width: 1100px) 18vw, 270px')),

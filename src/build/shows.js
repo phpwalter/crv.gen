@@ -63,7 +63,7 @@ export async function buildShowIndex({ siteImages, assets, now = new Date() }) {
     },
     breadcrumb: crumbs,
     intro,
-    genreTabs: await genreTabs(),
+    genreTabs: await genreTabs('all'),
     letters: letters(shows.map(letterOf)),
     genres: genres.filter((g) => shows.some((s) => s.genre === g.slug)),
     shows: shows.map((s) => ({ ...s, letter: letterOf(s) })),
