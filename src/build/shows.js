@@ -79,7 +79,8 @@ export async function buildShowIndex({ siteImages, assets, now = new Date() }) {
   return [{ path: '/shows/', images: [] }];
 }
 
-export async function buildShowPages({ siteImages, assets, now = new Date(), only = null }) {
+/** `subpagesFor` (slugs) builds the episode list, people and character pages of those shows only (the design site). */
+export async function buildShowPages({ siteImages, assets, now = new Date(), only = null, subpagesFor = null }) {
   const db = await data();
   const genres = await db.genres();
   const genreBySlug = new Map(genres.map((g) => [g.slug, g]));
@@ -98,6 +99,7 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
     const panel = feature?.layout === 'adventure' ? null : await regularCharacters({ db, card, show, episodes, people });
     const page = await buildShowPage({ card, show, episodes, people, plays, streams, genre: genreBySlug.get(card.genre), related: relatedShows(card, cards), feature, panel, db, siteImages, assets, now });
     pages.push({ path: page.path, noindex: page.noindex, images: page.images });
+    if (subpagesFor && !subpagesFor.includes(card.slug)) continue;
     // Every episode on its own page; a featured show with category pages has its own "All Episodes" page.
     if (episodes.length && (!feature || feature.layout === 'adventure')) pages.push(await buildEpisodesPage({ card, show, page, siteImages, assets, now }));
     // Every show's full cast, writers and crew; an adventure-layout show makes its own where it has them.

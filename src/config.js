@@ -38,6 +38,8 @@ export const config = Object.freeze({
   appEnv,
   isProduction: appEnv === 'production',
   siteUrl: required('SITE_URL').replace(/\/+$/, ''),
+  // Set only for the design site (build/design.js): the site that has the pages it does not build.
+  mainSiteUrl: optional('MAIN_SITE_URL', '').replace(/\/+$/, ''),
   siteName: optional('SITE_NAME', 'Classic Radio Vault'),
   dataSource: optional('DATA_SOURCE', 'sample'),
   social: Object.freeze([
