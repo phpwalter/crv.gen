@@ -20,10 +20,11 @@ export async function hasSize(file, expect) {
  */
 export function staleWidthFiles(names, base, keepWidths) {
   const keep = new Set(keepWidths.map(String));
-  const pattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)\\.webp$`);
+  const head = `${base}-`;
   return names.filter((n) => {
-    const m = pattern.exec(n);
-    return m && !keep.has(m[1]);
+    if (!n.startsWith(head) || !n.endsWith('.webp')) return false;
+    const width = n.slice(head.length, -'.webp'.length);
+    return /^\d+$/.test(width) && !keep.has(width);
   });
 }
 
