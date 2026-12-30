@@ -21,6 +21,15 @@ function onlyForDesign() {
   if (!config.mainSiteUrl || config.mainSiteUrl === config.siteUrl) throw new Error('The design site needs MAIN_SITE_URL (the site that has all the pages), and its own OUTPUT_PATH and SITE_URL.');
 }
 
+/** Marks the folder as a design site. A folder with a site in it but no mark is left alone. */
+async function claimOutput() {
+  const mark = path.join(config.paths.output, '.design-site');
+  await fs.mkdir(config.paths.output, { recursive: true });
+  const names = await fs.readdir(config.paths.output);
+  if (names.length && !names.includes('.design-site')) throw new Error(`${config.paths.output} holds another site. Give the design site an empty OUTPUT_PATH.`);
+  await fs.writeFile(mark, '');
+}
+
 /**
  * The home page, the genre pages and each listed show's main page. `full` (slugs) adds those shows' episode, people and
  * character pages. Pages built earlier stay. Returns { pages, episodes }.
@@ -30,8 +39,8 @@ export async function buildDesign({ full = [] } = {}) {
   const list = await designList();
   const unknown = full.filter((slug) => !list.shows.includes(slug));
   if (unknown.length) throw new Error(`Not in design.json: ${unknown.join(', ')}`);
+  await claimOutput();
   await removeOtherShows(list.shows);
-  await fs.mkdir(config.paths.output, { recursive: true });
   const o = { siteImages: await siteImages(), assets: await copyStatic() };
   const [genres, shows, episodes] = await Promise.all([
     buildGenrePages(o),
