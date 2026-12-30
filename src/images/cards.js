@@ -99,14 +99,15 @@ export function genreScene(slug) {
   return sceneCache.get(genre);
 }
 
-/** The wide painting at the top of a show's page (its "-mobile" card without the torn edge), or null. */
+/**
+ * The wide painting at the top of a show's page: its whole "-mobile" card, frame included.
+ * The card is never cropped, only resized and converted to WebP.
+ */
 export async function showBanner(show) {
   const master = await findImage(await findShowFolder(config.paths.assetsMaster, show.slug, show.genre), show.slug, 'card-mobile');
   if (!master) return null;
-  const { width, height } = await size(master);
-  const edge = Math.round(height * 0.035);
-  return croppedResponsive(master, { left: edge, top: edge, width: width - 2 * edge, height: height - 2 * edge },
-    path.join('shows', show.slug), `${show.slug}-banner`, [560, 1120], '(max-width: 760px) calc(100vw - 28px), (max-width: 1100px) 42vw, 560px');
+  return responsive(master, path.join('shows', show.slug), `${show.slug}-banner`, [560, 1120],
+    '(max-width: 760px) calc(100vw - 28px), (max-width: 1100px) 42vw, 560px');
 }
 
 const BANNER_SIZES = 'min(100vw - 40px, 1680px)';
