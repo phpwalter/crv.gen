@@ -25,6 +25,7 @@ export async function siteImages() {
     logo: await responsive(master('logo.png'), OUT, 'logo', [400, 800], '352px'),
     hero: await responsive(hero, OUT, 'home-hero', [1024, 1600, 2048], `min(100vw - 40px, ${1680}px)`),
     heroOg: await socialJpeg(hero, path.join(OUT, 'home-hero-og.jpg')),
+    curator: await responsive(master('curator.png'), OUT, 'curator', [240, 480, 800], '240px'),
     medallion: await medallionPng(),
     icons: await favicons(),
   };

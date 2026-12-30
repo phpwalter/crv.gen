@@ -12,9 +12,11 @@ import { findShowFolder } from '../lib/assets.js';
 import { responsive, croppedResponsive, size } from '../images/pipeline.js';
 import { episodeArt } from '../images/episodes.js';
 import { episodePath } from '../lib/episode-url.js';
-import { formatDate, recordingLabel } from '../lib/show-text.js';
+import { formatDate, isoDate, recordingLabel } from '../lib/show-text.js';
 import { localDate } from '../lib/daily-pick.js';
 import { serialTitles } from '../lib/episode-title.js';
+import { genreTabs } from './genres.js';
+import { showLook } from '../lib/show-look.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
@@ -70,6 +72,14 @@ async function banner(feature, slug, cat) {
   return responsive(art(feature, file), outDir(slug), `banner-${cat}`, [980, 1960], 'min(100vw - 40px, 1640px)');
 }
 
+/**
+ * Pictures that belong to a look, not to the page: published here, placed by the look's style sheet
+ * (crv.fe static/css/looks), which names the files.
+ */
+export async function publishPaintedArt(feature, slug, art) {
+  for (const [base, spec, widths] of art) await featureImage(feature, slug, spec, base, widths, '');
+}
+
 /** Browse tiles in display order: the show's categories, then All Episodes. */
 async function tiles({ feature, card, categories, total }) {
   const list = [
@@ -80,9 +90,9 @@ async function tiles({ feature, card, categories, total }) {
   for (const t of list) {
     out.push({
       ...t,
-      countLabel: `${Number(t.count).toLocaleString('en-US')} ${t.count === 1 ? 'episode' : 'episodes'}`,
+      count: `${Number(t.count).toLocaleString('en-US')} ${t.count === 1 ? 'episode' : 'episodes'}`,
       href: categoryPath(card.slug, t.slug),
-      thumb: await tileThumb(feature, card.slug, t.slug),
+      image: await tileThumb(feature, card.slug, t.slug),
     });
   }
   return out;
@@ -140,14 +150,15 @@ export async function anniversary({ card, now = new Date() }) {
     const aired = String(e.released).slice(0, 10);
     const yearsAgo = year - parseInt(aired.slice(0, 4), 10);
     const href = episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.episode_id });
+    const image = await episodeArt({ showSlug: card.slug, genreSlug: card.genre, pagePath: href, images: e.images });
     return {
-      date: today,
-      heading: `${yearsAgo} Years Ago ${back ? 'This Week' : 'Today'}`,
-      aired: formatDate(aired, 'day'),
+      label: `${yearsAgo} Years Ago ${back ? 'This Week' : 'Today'}`,
+      date: formatDate(aired, 'day'),
+      datetime: isoDate(aired),
       title: e.title,
       href,
-      synopsis: e.synopsis || '',
-      art: await episodeArt({ showSlug: card.slug, genreSlug: card.genre, pagePath: href, images: e.images }),
+      teaser: e.synopsis || '',
+      image: image && { ...image, sizes: '(max-width: 1100px) 38vw, 560px' },
       player: playable ? { episodeId: e.episode_id, apiUrl: config.player.apiUrl, key: config.player.key } : null,
     };
   }
@@ -160,23 +171,18 @@ export async function featureContext({ feature, card, episodes, now }) {
   const slug = card.slug;
   const categories = (await db.showCategories(slug)).filter((c) => feature.categories?.[c.slug]);
   const hero = feature.hero || {};
-  const show = await db.showDetail(slug);
   const welcome = feature.welcome || {};
   const sized = (f, base, widths, sizes) => featureImage(feature, slug, f, base, widths, sizes);
+  await publishPaintedArt(feature, slug, [['mic', hero.mic, [300, 602]], ['welcome', welcome.art, [352, 703]]]);
   return {
-    theme: feature.theme || 'noir',
-    hero: {
-      mic: await sized(hero.mic, 'mic', [300, 602], '(max-width: 1100px) 26vw, 380px'),
-      title: await sized(hero.title, 'title', [387], '(max-width: 1100px) 34vw, 420px'),
-      intro: show?.summary || '',   // the show's summary (crv.show.summary)
-    },
-    welcome: {
-      art: await sized(welcome.art, 'welcome', [352, 703], '(max-width: 1100px) 30vw, 380px'),
-      host: welcome.host ? { ...(await sized(welcome.host, 'host', [270, 539], '(max-width: 1100px) 18vw, 270px')), name: welcome.host.name, href: welcome.host.person ? `/people/${welcome.host.person}/` : null } : null,
-      text: welcome.text || '',
-    },
-    anniversary: feature.anniversary ? await anniversary({ card, now }) : null,
-    browse: {
+    banner: await sized(hero.title, 'title', [387], '(max-width: 1100px) 34vw, 420px'),
+    host: welcome.host ? {
+      greeting: welcome.art?.alt || '', text: welcome.text || '',
+      ...(await sized(welcome.host, 'host', [270, 539], '(max-width: 1100px) 18vw, 270px')),
+      name: welcome.host.name, href: welcome.host.person ? `/people/${welcome.host.person}/` : null,
+    } : null,
+    featured: feature.anniversary ? await anniversary({ card, now }) : null,
+    sections: {
       title: feature.browse?.title || 'Browse the Archive',
       intro: (feature.browse?.intro || '').replace('{count}', episodes.length.toLocaleString('en-US')),
       tiles: await tiles({ feature, card, categories, total: episodes.length }),
@@ -196,13 +202,15 @@ export async function buildCategoryPages({ feature, card, show, episodes, stream
   const nameOf = new Map(categories.map((c) => [c.slug, c.name]));
 
   const row = (e) => ({
-    number: e.episode_number,
+    episode_number: e.episode_number,
     title: serial(e) || (e.title && e.title.toLowerCase() !== 'unknown' ? e.title : null),
     href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
     date: formatDate(e.released, e.released_precision),
+    datetime: isoDate(e.released, e.released_precision),
     status: recordingLabel(e.recording_status),
-    recordingStatus: e.recording_status,
-    categories: (membership.get(e.id) || []).filter((c) => nameOf.has(c)).map((c) => ({ name: nameOf.get(c), href: categoryPath(slug, c) })),
+    on_hand: e.on_hand,
+    // Shown small under the title.
+    arc_title: (membership.get(e.id) || []).filter((c) => nameOf.has(c)).map((c) => nameOf.get(c)).join(', '),
     listen: streams.has(Number(e.id)),
   });
 
@@ -231,9 +239,10 @@ export async function buildCategoryPages({ feature, card, show, episodes, stream
         description: fitDescription(`${count} of ${show.title}. ${cat.intro}`),
         canonical: absolute(urlPath),
         ogImage: absolute(img ? img.src : siteImages.heroOg),
-        bodyClass: `page-show-category theme-${feature.theme || 'noir'}`,
       },
       breadcrumb: crumbs,
+      genreTabs: await genreTabs(card.genre),
+      look: showLook(card),
       show: { slug, title: show.title },
       category: { slug: cat.slug, name: cat.name, heading, intro: cat.intro, count, banner: img },
       episodes: cat.episodes.map(row),

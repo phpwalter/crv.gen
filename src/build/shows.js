@@ -7,7 +7,7 @@ import { portraitThumb } from '../images/people.js';
 import { withShowCards, years } from './cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
-import { formatDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters, principalCast, staffGroups, staffLine } from '../lib/show-text.js';
+import { formatDate, isoDate, yearRange, runLine, castGroups, creditLine, recordingLabel, fallbackDescription, paragraphs, castCharacters, principalCast, staffGroups, staffLine } from '../lib/show-text.js';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { loadFeature, featureContext, buildCategoryPages } from './feature.js';
@@ -15,6 +15,9 @@ import { adventureContext, buildAdventurePages, characterPagesByName, characterI
 import { characterPanel } from '../lib/show-characters.js';
 import { episodeGroups, hasSerials, mostlySerial } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
+import { showLook } from '../lib/show-look.js';
+import { stock, lead, sourceList } from '../lib/stock.js';
+import { genreTabs } from './genres.js';
 import { playIndex, shortCount, showRankFact } from '../lib/plays.js';
 
 // Page types that exist yet. Names and titles become links once their pages are built,
@@ -35,30 +38,35 @@ export const PEOPLE_PAGES = Object.freeze({
   crew: { title: 'Crew', full: 'Full crew', noun: ['crew member', 'crew'] },
 });
 
+/** The A–Z letter a show is listed under ("0–9" for a number). */
+export const letterOf = (s) => (/^[a-z]/.test(s.sortKey) ? s.sortKey[0].toUpperCase() : '0–9');
+/** Each letter once, "0–9" first; `id` is its place on /shows/. */
+export const letters = (list) => [...new Set(list)].sort((a, b) => (b === '0–9') - (a === '0–9') || a.localeCompare(b))
+  .map((label) => ({ label, id: label === '0–9' ? 'l-0' : `l-${label}` }));
+
 export async function buildShowIndex({ siteImages, assets, now = new Date() }) {
   const db = await data();
   const [shows, genres] = [await withShowCards(await db.shows()), await db.genres()];
   shows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
-  const genreName = new Map(genres.map((g) => [g.slug, g.name]));
-  const all = shows.flatMap((s) => [s.firstYear, s.lastYear]).filter(Boolean);
   const intro = 'Every program in the Classic Radio Vault, from detective serials and westerns to comedy, '
     + 'science fiction and the great anthology theaters. Choose a show for its episodes, cast and broadcast history.';
   const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shows' }];
 
   const context = {
     ...baseContext({ section: 'shows', images: siteImages, assets, now }),
+    look: 'gold',
     page: {
       title: fitTitle(`Old-Time Radio Shows A–Z | ${config.siteName}`, 'Old-Time Radio Shows A–Z'),
       description: fitDescription(intro),
       canonical: absolute('/shows/'),
       ogImage: absolute(siteImages.heroOg),
-      bodyClass: 'page-show-list',
     },
     breadcrumb: crumbs,
     intro,
-    summary: [`${shows.length} shows`, all.length ? years(Math.min(...all), Math.max(...all)) : ''].filter(Boolean).join(' · '),
+    genreTabs: await genreTabs(),
+    letters: letters(shows.map(letterOf)),
     genres: genres.filter((g) => shows.some((s) => s.genre === g.slug)),
-    shows: shows.map((s) => ({ ...s, genreName: genreName.get(s.genre) || '' })),
+    shows: shows.map((s) => ({ ...s, letter: letterOf(s) })),
     jsonld: [
       breadcrumbLd(crumbs),
       collectionLd({
@@ -88,7 +96,7 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
     const feature = await loadFeature(card);
     // Main Characters and character pages: adventure shows make their own; every other show with characters gets these.
     const panel = feature?.layout === 'adventure' ? null : await regularCharacters({ db, card, show, episodes, people });
-    const page = await buildShowPage({ card, show, episodes, people, plays, streams, genre: genreBySlug.get(card.genre), feature, panel, db, siteImages, assets, now });
+    const page = await buildShowPage({ card, show, episodes, people, plays, streams, genre: genreBySlug.get(card.genre), related: relatedShows(card, cards), feature, panel, db, siteImages, assets, now });
     pages.push({ path: page.path, noindex: page.noindex, images: page.images });
     // Every episode on its own page; a featured show with category pages has its own "All Episodes" page.
     if (episodes.length && (!feature || feature.layout === 'adventure')) pages.push(await buildEpisodesPage({ card, show, page, siteImages, assets, now }));
@@ -108,6 +116,13 @@ export async function buildShowPages({ siteImages, assets, now = new Date(), onl
   return pages;
 }
 
+const RELATED = 6;
+/** Other shows of the same genre with art, those with recordings first. */
+export function relatedShows(card, cards) {
+  return cards.filter((c) => c.genre === card.genre && c.slug !== card.slug && c.img)
+    .sort((a, b) => b.stock.count - a.stock.count || a.sortKey.localeCompare(b.sortKey)).slice(0, RELATED);
+}
+
 /** The facts strip's Episodes column: logged, surviving and in the collection, stacked; always all three. */
 export function episodesFact(logged, c = {}) {
   const num = (n) => (Number(n) || 0).toLocaleString('en-US');
@@ -121,7 +136,7 @@ export function episodesFact(logged, c = {}) {
   };
 }
 
-async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, streams = new Set(), genre, feature = null, panel = null, db = null, siteImages, assets, now }) {
+async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, streams = new Set(), genre, related = [], feature = null, panel = null, db = null, siteImages, assets, now }) {
   const playStats = playIndex(plays);
   const serial = serialTitles(episodes);
   const urlPath = `/shows/${card.slug}/`;
@@ -183,18 +198,25 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
       canonical: absolute(urlPath),
       ogImage: absolute(card.img ? card.img.src : siteImages.heroOg),
       noindex: !description && episodes.length === 0,   // nothing yet but a title: keep it out of search
-      bodyClass: 'page-show',
     },
     breadcrumb: crumbs,
     linked: LINKED,
+    genreTabs: await genreTabs(card.genre),
+    look: showLook(card),
+    genre,
+    related,
+    // The first episode that plays here, if any does.
+    listen: rows.find((r) => r.listen) || null,
     show: {
       ...card,
       title: show.title,
+      lead: show.summary || lead(description),
+      stock: stock({ logged: episodes.length, onHand: episodes.filter((e) => e.on_hand).length, streams: streams.size }),
       paragraphs: paragraphs(description),
       facts,
       runs: (show.network_runs || []).map(runLine),
       alternateTitles: (show.alternate_titles || []).map((t) => (typeof t === 'string' ? t : t.title)).filter(Boolean),
-      sources: (show.sources || []).filter((s) => s.source || s.url),
+      sources: sourceList(show.sources),
       characters: show.characters || [],
     },
     cast: { featured, full: fullCast, writers: await section('writers', staff.writers), crew: await section('crew', staff.crew), labels: PEOPLE_PAGES },
@@ -209,22 +231,21 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
     allSerialGroups: groups,
     jsonld: [breadcrumbLd(crumbs), seriesLd({ show, card, urlPath, genre, episodes, performers, people, description: metaDescription })],
   };
-  // A featured show (feature/feature.json in its art folder) gets its own page design;
+  // A featured show (feature/feature.json in its art folder) opens with a featured episode and links to its sections;
   // its episode list moves to /shows/<slug>/episodes/ and the category pages.
   let template = 'pages/show.njk';
   context.mainChars = panel;
   context.show.characters = [];   // shown by the Main Characters panel (mainChars, or the adventure layout's own)
-  if (feature?.layout === 'adventure') {
-    context.feature = await adventureContext({ feature, card, episodes, db: await data(), now });
-    context.page.bodyClass = `page-show page-feature theme-noir theme-${context.feature.theme}`;
-    if (context.feature.hero) context.page.ogImage = absolute(context.feature.hero.src);
-    template = 'pages/show-feature-adventure.njk';
-  } else if (feature) {
-    context.feature = await featureContext({ feature, card, episodes, now });
-    context.page.bodyClass = `page-show page-feature theme-${context.feature.theme}`;
+  if (feature) {
+    const adventure = feature.layout === 'adventure';
+    context.feature = adventure ? await adventureContext({ feature, card, episodes, db: await data(), now }) : await featureContext({ feature, card, episodes, now });
+    if (adventure) {
+      context.mainChars = context.feature.characters;
+      if (context.feature.banner) context.page.ogImage = absolute(context.feature.banner.src);
+    }
+    context.related = [];
     template = 'pages/show-feature.njk';
   }
-  if (feature?.layout === 'adventure') context.mainChars = context.feature.characters || null;
   await renderPage(template, urlPath, context);
   return {
     path: urlPath,
@@ -242,6 +263,7 @@ export function episodeRows({ card, episodes, serial = () => null, playStats = {
     partInTitle: !!serial(e),
     href: LINKED.episodes ? episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id }) : null,
     date: formatDate(e.released, e.released_precision),
+    datetime: isoDate(e.released, e.released_precision),
     status: recordingLabel(e.recording_status),
     plays: playStats.byId.get(e.id)?.label || null,
     listen: streams.has(Number(e.id)),
@@ -287,10 +309,11 @@ async function buildEpisodesPage({ card, show, page, siteImages, assets, now }) 
       canonical: absolute(urlPath),
       ogImage: c.page.ogImage,
       noindex: false,
-      bodyClass: 'page-show-episodes',
     },
     breadcrumb: crumbs,
-    show: { slug: card.slug, title: show.title, img: card.img, alt: card.alt },
+    genreTabs: await genreTabs(card.genre),
+    look: showLook(card),
+    show: { slug: card.slug, title: show.title, stock: c.show.stock },
     count,
     episodes: c.episodes,
     years,
@@ -390,10 +413,11 @@ async function buildPeoplePage({ kind, card, show, episodes, people, feature, pa
       canonical: absolute(urlPath),
       ogImage: absolute(card.img ? card.img.src : siteImages.heroOg),
       noindex: list.length === 0,
-      bodyClass: `page-show page-cast page-${kind}`,
     },
     breadcrumb: crumbs,
     linked: LINKED,
+    genreTabs: await genreTabs(card.genre),
+    look: showLook(card),
     show: { ...card, title: show.title, href: showPath },
     list: { kind, title: label.title, heading: label.full, count },
     cast: list,
@@ -421,9 +445,10 @@ async function buildCharactersPage({ card, show, panel, siteImages, assets, now 
       canonical: absolute(urlPath),
       ogImage: absolute(card.img ? card.img.src : siteImages.heroOg),
       noindex: false,
-      bodyClass: 'page-show page-characters',
     },
     breadcrumb: crumbs,
+    genreTabs: await genreTabs(card.genre),
+    look: showLook(card),
     show: { ...card, title: show.title, href: showPath },
     characters: panel.all.map((c) => ({ ...c, href: c.page })),
     total: panel.total,
@@ -463,9 +488,10 @@ async function buildCharacterPage({ card, show, panel, character: c, hasEpisodes
       canonical: absolute(urlPath),
       ogImage: absolute(c.portrait ? c.portrait.large.src : (card.img ? card.img.src : siteImages.heroOg)),
       noindex: !c.text && !c.episodes.length,
-      bodyClass: 'page-show page-character',
     },
     breadcrumb: crumbs,
+    genreTabs: await genreTabs(card.genre),
+    look: showLook(card),
     show: { ...card, title: show.title, href: showPath },
     character: c,
     hasEpisodes,

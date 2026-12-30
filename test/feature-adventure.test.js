@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { firstSentence, serialsOf, characterIndexFrom, characterLinker, headerSummary } from '../src/build/feature-adventure.js';
+import { firstSentence, serialsOf, characterIndexFrom, characterLinker } from '../src/build/feature-adventure.js';
 
 test('first sentence skips titles and initials', () => {
   assert.equal(firstSentence('Aboard the steamship Westphalia, archaeologist Dr. Hans Gunther vanishes. Then more.'),
@@ -45,13 +45,6 @@ test('character index counts each actor, and appearances with no one credited', 
   assert.equal(link(7, { pageOnly: true }), null);
 });
 
-test('header summary: only the show record (crv.show.summary), never feature.json', () => {
-  assert.equal(headerSummary({ summary: ' From the database. ' }, { summary: 'From the file.' }), 'From the database.');
-  assert.equal(headerSummary({ summary: null }, { summary: 'From the file.' }), null);
-  assert.equal(headerSummary({ summary: '  ' }, {}), null);
-  assert.equal(headerSummary(null, null), null);
-});
-
 import { featuredPool, mainCharacters as mainChars } from '../src/build/feature-adventure.js';
 
 test('featured pool for a show without serials: titled, surviving episodes in order', () => {
@@ -73,14 +66,4 @@ test('main characters: those the database marks main come first, even below the 
   const main = mainChars(chars, [], 15);
   assert.deepEqual(main.map((c) => c.name), ['Cosmo Topper', 'Marion Kerby', 'Walk-on']);
   assert.equal(main[1].text, 'x');
-});
-
-import { panelGeometry } from '../src/build/feature-adventure.js';
-
-test('panel window: clip polygon in percent, centre, width and the frame angle', () => {
-  const g = panelGeometry([[37, 96], [832, 25], [897, 676], [88, 752]], 1974, 797);
-  assert.match(g.clip, /^polygon\(1\.874% 12\.045%, 42\.148% 3\.137%, /);
-  assert.equal(g.left, '23.48%');
-  assert.equal(g.angle, -5.1);
-  assert.equal(g.ratio, '798 / 658');
 });

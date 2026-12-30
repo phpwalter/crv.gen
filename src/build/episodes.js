@@ -5,10 +5,12 @@ import { data } from '../data/index.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { withShowCards } from './cards.js';
+import { genreTabs } from './genres.js';
+import { showLook } from '../lib/show-look.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { playIndex, episodePlayFact, listenCounter } from '../lib/plays.js';
-import { formatDate, recordingLabel, paragraphs } from '../lib/show-text.js';
+import { formatDate, isoDate, recordingLabel, paragraphs } from '../lib/show-text.js';
 import { episodePlayer } from '../lib/player.js';
 import { episodePath } from '../lib/episode-url.js';
 import { sharedLinks } from '../lib/shared-episode.js';
@@ -36,6 +38,7 @@ export function episodeLabel(e, serial = null) {
 export function airingRows(airings) {
   return (airings || []).map((a) => ({
     date: formatDate(a.date, 'day'),
+    datetime: isoDate(a.date),
     time: a.time ? `${String(a.time).slice(0, 5)}${a.time_zone ? ` ${a.time_zone}` : ''}` : '',
     network: a.network || '',
     station: a.station || '',
@@ -55,6 +58,7 @@ export async function buildEpisodePages({ siteImages, assets, now = new Date(), 
 
   for (const card of cards) {
     if (only && !only.includes(card.slug)) continue;
+    const tabs = await genreTabs(card.genre);
     const episodes = await db.showEpisodeDetails(card.slug);
     const plays = playIndex(db.showPlays ? await db.showPlays(card.slug) : { episodes: [], meta: {} });
     const streams = db.showStreams ? await db.showStreams(card.slug) : new Set();
@@ -62,7 +66,7 @@ export async function buildEpisodePages({ siteImages, assets, now = new Date(), 
     const characterHref = await characterLinks({ db, card, episodes, people });
     episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
     for (const e of episodes) {
-      pages.push(await buildEpisodePage({ e, card, serial, personSlug, characterHref, genreSlug, plays: plays.byId.get(e.episode_id), streams, siteImages, assets, now }));
+      pages.push(await buildEpisodePage({ e, card, serial, personSlug, characterHref, genreSlug, plays: plays.byId.get(e.episode_id), streams, tabs, siteImages, assets, now }));
     }
   }
   return pages;
@@ -82,7 +86,7 @@ async function characterLinks({ db, card, episodes, people }) {
   return characterLinker({ card, feature, chars, main });
 }
 
-async function buildEpisodePage({ e, card, serial, personSlug, characterHref = () => null, genreSlug, plays = null, streams = new Set(), siteImages, assets, now }) {
+async function buildEpisodePage({ e, card, serial, personSlug, characterHref = () => null, genreSlug, plays = null, streams = new Set(), tabs, siteImages, assets, now }) {
   const show = card;
   const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
   const urlPath = episodePath(show.slug, ref(e));
@@ -126,7 +130,7 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
     e.episode_number != null && { label: 'Episode', value: `No. ${e.episode_number}` },
     shared.home && { label: 'Also', value: `${shared.home.show} No. ${shared.home.number}`, href: shared.home.href },
     ...shared.presentedAs.map((p) => ({ label: 'Also', value: `${p.show}${p.number != null ? ` No. ${p.number}` : ''}`, href: p.showHref })),
-    aired && { label: 'First aired', value: aired },
+    aired && { label: 'First aired', value: aired, datetime: isoDate(e.released, e.released_precision || 'day') },
     e.runtime_minutes && { label: 'Running time', value: `${e.runtime_minutes} minutes` },
     e.kind && e.kind !== 'Regular' && { label: 'Kind', value: e.kind },
     recordingLabel(e.recording_status) && { label: 'Recording', value: recordingLabel(e.recording_status) },
@@ -159,10 +163,12 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
       canonical: absolute(shared.home ? shared.home.href : urlPath),
       ogImage: absolute(art ? art.og : show.img ? show.img.src : siteImages.heroOg),
       noindex: thin,
-      bodyClass: 'page-episode',
     },
     breadcrumb: crumbs,
+    genreTabs: tabs,
+    look: showLook(show),
     show: { slug: show.slug, title: show.title, img: show.img, alt: show.alt },
+    genre: show.genre,
     episode: {
       label,
       art,

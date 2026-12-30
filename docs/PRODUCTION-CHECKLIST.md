@@ -29,6 +29,41 @@ repositories and this machine on that date; update it as work lands.
 | 19 | Code review | Every change goes on a branch and a PR, but PRs are merged straight away with no second reviewer. | ⬜ | Decide who reviews what, at least for API and database changes |
 | 20 | Security testing | None run. | ⬜ | Before launch: an automated scan of the API and site (OWASP top 10), and a check of the key-request flow |
 
+## Compliance checklist
+
+Twenty legal, privacy and fairness checks Walter added on 2026-12-29, plus four (C21 to C24) that the review turned up.
+Status was checked that day against the redesign copy (not online yet), its API and the live database.
+This list shows gaps. It can't certify that the site is legally compliant; have a lawyer look at C21 and at the final policy texts.
+
+**Status:** ✅ done · 🟡 partly done · ⬜ not started · ➖ not needed now (the reason is given)
+
+| # | Check | What was found | Status (2026-12-29) | Next step |
+|---|-------|----------------|---------------------|-----------|
+| C1 | Privacy policy | Drafted at `/privacy/` on the redesign copy. It describes the live site as Walter decided on 2026-12-29: run by "Classic Radio Vault", recordings from its own servers, requests answered within 30 days. | 🟡 | Add GoatCounter (the analytics tool Walter chose) just before it goes live. Lawyer to read it, including whether the operator name is enough |
+| C2 | Terms of service | Drafted at `/terms/` on the redesign copy (2026-12-29), including terms for curators and what they send in. It does not say which law applies. | 🟡 | Walter to approve the text and name the governing law. Lawyer to read it |
+| C3 | Refund policy | Nothing is sold and no payment code exists. | ➖ | Add one before taking any payment or paid membership |
+| C4 | Cookie policy | `/cookies/` says the site sets none. Checked on 13 sample pages and while playing an episode: no cookies or browser storage, from the site or from the two outside services. | 🟡 | Walter to approve the text. Update it before anything is stored in the browser |
+| C5 | Cookie consent banner | Nothing to consent to today (C4). Play counting and analytics are planned. | ➖ | Choose a kind that stores nothing in the browser. The current play-count design uses a random browser id, which would change the cookie notice and may need consent |
+| C6 | Form consents | The curator form says the email is used only to reply. It has no link to a privacy policy. There are no pre-ticked boxes. | 🟡 | Link the policy and the terms beside the Send button |
+| C7 | Collect only needed data | The curator form asks for little. API key requests also store the full IP address. Walter set 3 months for applications from people who do not become curators; the live database allows the deletion since 2026-12-29 (V0118), but nothing runs it yet. | 🟡 | Run `crv.api/bin/delete-old-applications.php` once a day on the server. Decide how long to keep API key requests, and whether the IP address is needed |
+| C8 | Third-party code and services | No trackers, ads or SDKs. All fonts are served by the site (2026-12-29), so no page contacts Google. Playing an episode still uses `stream.cbsrmt.com`, which is for testing only. | 🟡 | Move the recordings to Classic Radio Vault's own servers before launch |
+| C9 | Dark patterns | None found in the templates: no forced sign-up, countdowns, pre-ticked boxes or pop-ups. | ✅ | Check again when listener accounts are added |
+| C10 | Hidden fees | Nothing costs money. | ➖ | Revisit with C3 |
+| C11 | Fake reviews | The site has no reviews. It does show **made-up play counts** under "Most played": all 195,001 daily rows are sample data, with no real ones. | ⬜ | Kept for design work for now (Walter, 2026-12-29). Run `select stats.clear_sample();` and rebuild before launch. The section then says there are not enough plays yet |
+| C12 | Unsupported claims | The home page says 25 shows have recordings "in the collection", but visitors can play only one of them (CBS Radio Mystery Theater, 787 episodes). | 🟡 | Reword it, or make clear which shows can be played |
+| C13 | Alt text | All 8,086 images on 1,279 built pages have an alt attribute; 3,562 are deliberately empty, for decoration. | ✅ | Spot-check that the empty ones really are decoration |
+| C14 | Color contrast | The automatic scan (WCAG 2.1 AA) found no failures on 13 pages at two sizes. It could not judge text over pictures and gradients: 8 to 63 items a page. | 🟡 | Check those by eye |
+| C15 | Keyboard navigation | On the same 13 pages the first 25 Tab stops all show a focus outline, starting with "Skip to content". | 🟡 | Walk through the player, menus and form by keyboard and with a screen reader |
+| C16 | Business details | `/about/`, `/help/` and `/contact/` are drafted on the redesign copy (2026-12-29), with support@crv.pro as the only contact. No owner name anywhere. | 🟡 | Walter to approve the text and add who runs the site and how it began, if that should be public. Make sure the mailbox receives mail |
+| C17 | Age consent for kids | Curators must be 18 or older (Walter, 2026-12-29). The form has a required "I confirm I am 18 or older" box that starts unticked; the date is recorded, no date of birth is asked for. The privacy policy says the site is not aimed at children. On the live database since 2026-12-29 (V0120). | 🟡 | The rule is in the drafted terms. Ask the lawyer about the EU rules on minors |
+| C18 | Unsubscribe link | No newsletter or marketing email. The only email sent is the API key link the person asked for. | ➖ | Required once any newsletter or announcement goes out |
+| C19 | License stock images | No stock images are recorded. 826 portraits of people are marked public domain, but none has a source or credit saved. | ⬜ | Record where each portrait came from; replace any that can't be shown to be free to use |
+| C20 | Data deletion option | The privacy policy tells people to email support@crv.pro and promises an answer within 30 days. An application can be deleted on request: set its `status` to `declined`, then delete the row. | 🟡 | Set up the mailbox; write the same steps for `crv.api_signup` and `crv.api_key` |
+| C21 | Rights to the recordings *(added)* | Every playable episode is CBS Radio Mystery Theater, 1974 to 1982, too recent to be out of copyright by age, and streams from someone else's server. The dated recordings on hand for other shows start in 1937, and none of those is old enough for US sound recording protection to have run out ([17 USC 1401](https://www.law.cornell.edu/uscode/text/17/1401)): the earliest ends after 2037, or in 2067 if never formally published. No permission or license is recorded. | ⬜ | Walter: cbsrmt.com is for testing only and will not be used live (2026-12-29). Live recordings will come from Classic Radio Vault's own servers. Get legal advice on the recordings themselves before launch. Section 1401(c) has a route for some noncommercial uses of pre-1972 recordings |
+| C22 | Artwork rights and AI credit *(added)* | 1,440 episode and character pictures are recorded as AI-generated. Character pages show that credit, and the About page says many pictures are made with AI; episode pages carry it only in hidden page data. Show and genre artwork has no rights record in the database. | 🟡 | Show the credit on episode pages; record where show artwork came from |
+| C23 | Copyright complaints *(added)* | The Contact page says how to report a copyright concern (support@crv.pro, "Copyright" in the subject line). No agent is registered. | 🟡 | Before accepting curator uploads, register an agent with the [US Copyright Office](https://www.copyright.gov/dmca-directory/) |
+| C24 | Details about living people *(added)* | 58 people born after 1926 have a birth date and no recorded death, 51 of them with the exact day. Some have probably died. | 🟡 | Consider showing only the year for anyone who may be living, and offer a way to ask for corrections |
+
 ## UI features under review
 
 Walter listed these on 2026-12-29 for the website and the phone designs. Each row records what exists today

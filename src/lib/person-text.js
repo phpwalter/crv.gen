@@ -177,6 +177,10 @@ export function creditTotals(groups) {
   };
 }
 
+/** A page too bare for search results: no biography or source works, and only a credit or two. Visitors still reach it. */
+export const isBarePerson = (person, totals) => !plainText(person.bio) && !(person.source_works || []).length
+  && totals.shows <= 2 && totals.episodes <= 2;
+
 /**
  * The page's summary, one row per credit type: [{ role, shows, episodes, first, last }], in role order.
  * An episode with two of a person's credits counts once under each.

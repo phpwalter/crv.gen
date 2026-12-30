@@ -15,6 +15,11 @@ export function formatDate(date, precision = 'day') {
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
+/** The same date for a `datetime` attribute, only as exact as it is known: "1946-04-11", "1946-04" or "1946". */
+export function isoDate(date, precision = 'day') {
+  return date ? String(date).slice(0, { year: 4, month: 7 }[precision] || 10) : '';
+}
+
 /** "1944–1950" from the first and last air dates. */
 export function yearRange(first, last) {
   const a = first ? Number(String(first).slice(0, 4)) : null;

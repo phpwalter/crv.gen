@@ -4,13 +4,15 @@ import { data } from '../data/index.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { portraitLarge } from '../images/people.js';
+import { genreTabs } from './genres.js';
 import { showCardHead } from '../images/cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd } from '../seo/jsonld.js';
 import { episodePath } from '../lib/episode-url.js';
-import { paragraphs, characterList, formatDate } from '../lib/show-text.js';
+import { paragraphs, characterList, formatDate, isoDate } from '../lib/show-text.js';
+import { sourceList } from '../lib/stock.js';
 import { episodeGroups, hasSerials, isSerialPart } from '../lib/episode-groups.js';
-import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
+import { lifeYears, lifeLine, creditsByShow, foldSerials, showCreditLine, creditTotals, isBarePerson, roleTotals, personDescription, outsideLinks, aliasLines, indexLetter, plainText, safeInlineHtml } from '../lib/person-text.js';
 
 const CONCURRENCY = 8;
 
@@ -36,9 +38,10 @@ export async function buildPeopleIndex({ siteImages, assets, now = new Date() })
       description: fitDescription(intro),
       canonical: absolute('/people/'),
       ogImage: absolute(siteImages.heroOg),
-      bodyClass: 'page-people-list',
     },
     breadcrumb: crumbs,
+    genreTabs: await genreTabs(),
+    look: 'gold',
     intro,
     summary: `${people.length.toLocaleString('en-US')} people`,
     groups,
@@ -51,6 +54,7 @@ export async function buildPeopleIndex({ siteImages, assets, now = new Date() })
 export async function buildPersonPages({ siteImages, assets, now = new Date(), only = null }) {
   const db = await data();
   const people = await db.people();
+  const tabs = await genreTabs();
   const todo = people.filter((p) => !only || only.includes(p.slug));
   // A few at a time: 930 people one after another would wait on the API most of the build.
   const pages = [];
@@ -59,14 +63,14 @@ export async function buildPersonPages({ siteImages, assets, now = new Date(), o
     while (next < todo.length) {
       const summary = todo[next++];
       const person = await db.personDetail(summary.slug);
-      if (person) pages.push(await buildPersonPage({ person, siteImages, assets, now }));
+      if (person) pages.push(await buildPersonPage({ person, tabs, siteImages, assets, now }));
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   return pages.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-async function buildPersonPage({ person, siteImages, assets, now }) {
+async function buildPersonPage({ person, tabs, siteImages, assets, now }) {
   const slug = person.slug;
   const urlPath = `/people/${slug}/`;
   const name = person.full_name;
@@ -82,7 +86,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       const list = { role: r.role, line: showCreditLine(r), detail: showCreditLine({ ...r, role: null }), episodes: r.episodes, rows: [], serialGroups: null };
       if (!r.episodes.length) return list;
       list.rows = foldSerials(r.episodes, { foldable: (e) => parts.has(e.id) })
-        .map((row) => ({ ...row, href: episodePath(g.slug, row.ref) }));
+        .map((row) => ({ ...row, href: episodePath(g.slug, row.ref), datetime: row.parts === 1 && row.date ? isoDate(row.sortDate, row.precision) : '' }));
       if (serials) {
         // A show with serials lists their episodes by serial, as on the show page (only the parts they're in).
         // The table's Character column goes, so the characters they played join the line above.
@@ -110,7 +114,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
   const bioText = plainText(person.bio);
   const bio = paragraphs(safeInlineHtml(person.bio));     // HTML-safe; only <em>/<strong> survive
   const works = person.source_works || [];
-  const thin = !groups.length && !bio.length && !works.length;
+  const thin = isBarePerson(person, totals);
   const description = fitDescription(bioText.length > 80 ? bioText : personDescription(name, groups, totals));
 
   // The summary: one row per credit type (Actor · 1 show · 1 episode · 1951).
@@ -137,9 +141,10 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       ogImage: absolute(portrait && !portrait.placeholder ? portrait.src : siteImages.heroOg),   // never the placeholder
       ogType: 'profile',
       noindex: thin,
-      bodyClass: 'page-person',
     },
     breadcrumb: crumbs,
+    genreTabs: tabs,
+    look: 'gold',
     person: {
       name,
       portrait,
@@ -150,7 +155,7 @@ async function buildPersonPage({ person, siteImages, assets, now }) {
       facts,
       links: outsideLinks(person.links),
       works,
-      sources: (person.sources || []).filter((s) => s.source || s.url),
+      sources: sourceList(person.sources),
     },
     groups,
     jsonld: [breadcrumbLd(crumbs), personLd({ person, urlPath, portrait: portrait?.placeholder ? null : portrait, totals, description })],

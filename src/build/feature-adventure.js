@@ -9,7 +9,7 @@
 //
 // Pictures come from feature.json, usually crop boxes on one painted mockup.
 import { config } from '../config.js';
-import { featureImage, streamWorks } from './feature.js';
+import { featureImage, publishPaintedArt, streamWorks } from './feature.js';
 import { portraitThumb } from '../images/people.js';
 import { responsive } from '../images/pipeline.js';
 import { findShowFolder } from '../lib/assets.js';
@@ -18,11 +18,13 @@ import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { localDate } from '../lib/daily-pick.js';
 import { slugify } from '../lib/slug.js';
-import { castGroups, creditLine, characterList, formatDate } from '../lib/show-text.js';
+import { castGroups, creditLine, characterList, formatDate, isoDate } from '../lib/show-text.js';
 import { episodeArt } from '../images/episodes.js';
 import { isWriter } from '../lib/roles.js';
 import { episodeGroups as groupEpisodes } from '../lib/episode-groups.js';
 import { isNamedCharacter } from '../lib/characters.js';
+import { genreTabs } from './genres.js';
+import { showLook } from '../lib/show-look.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
@@ -252,12 +254,6 @@ async function people(db, card) {
   };
 }
 
-/** The header summary: the show record's (crv.show.summary), else null. */
-export function headerSummary(show, feature) {
-  if (typeof show?.summary === 'string' && show.summary.trim()) return show.summary.trim();
-  return null;
-}
-
 /**
  * The featured episode for a show without serials: a different titled, surviving episode each day.
  * Each episode's own art (its primary image); else the picture feature.json gives for that episode
@@ -276,8 +272,7 @@ async function featuredEpisode({ feature, card, episodes, db, now }) {
   const href = episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
   const record = (await details(db, card.slug)).get(e.id);
   const spec = feature.featured || {};
-  const panel = spec.panel ? await featurePanel(feature, card.slug, spec.panel) : null;
-  const sizes = feature.board ? '(max-width: 900px) 28vw, 340px' : panel ? '(max-width: 900px) 42vw, 24vw' : '(max-width: 1100px) 20vw, 300px';
+  const sizes = feature.board ? '(max-width: 900px) 28vw, 340px' : spec.panel ? '(max-width: 900px) 42vw, 24vw' : '(max-width: 1100px) 20vw, 300px';
   // The episode's own art; else the picture feature.json gives for its number; else the stand-in.
   let image = await episodeArt({ showSlug: card.slug, genreSlug: card.genre, pagePath: href, images: record?.images });
   if (image) image = { ...image, sizes };
@@ -289,93 +284,12 @@ async function featuredEpisode({ feature, card, episodes, db, now }) {
     title: realTitle(e.title),
     href,
     teaser: firstSentence(e.synopsis),
-    count: formatDate(e.released, e.released_precision || 'day'),
     date: formatDate(e.released, e.released_precision || 'day'),
+    datetime: isoDate(e.released, e.released_precision || 'day'),
     part1: null,
     image,
-    panel,
     player: playable ? { episodeId: e.id, apiUrl: config.player.apiUrl, key: config.player.key } : null,
   };
-}
-
-const pct = (n, of) => `${+(100 * n / of).toFixed(3)}%`;
-
-/**
- * A featured-episode panel painted by Walter: the art, plus where its picture window is.
- * `window` is the window's four corners [[x, y] x4: top-left, top-right, bottom-right, bottom-left]
- * in art pixels. The episode picture goes behind the art, turned to the frame's angle and a little
- * larger than the window so it runs under the frame; it shows through the art's transparent window.
- * The link over it is limited to the window (CSS clip-path). The art itself is never changed.
- */
-export function panelGeometry(window, width, height) {
-  const [tl, tr, br, bl] = window;
-  const angle = Math.atan2(tr[1] - tl[1], tr[0] - tl[0]) * 180 / Math.PI;
-  const w = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]);
-  const h = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]);
-  const cx = (tl[0] + tr[0] + br[0] + bl[0]) / 4;
-  const cy = (tl[1] + tr[1] + br[1] + bl[1]) / 4;
-  const slack = 1.06;   // runs under the frame, so no gap shows at the window's edges
-  return {
-    clip: `polygon(${window.map(([x, y]) => `${pct(x, width)} ${pct(y, height)}`).join(', ')})`,
-    left: pct(cx, width), top: pct(cy, height),
-    width: pct(w * slack, width), ratio: `${Math.round(w)} / ${Math.round(h)}`,
-    angle: +angle.toFixed(2),
-  };
-}
-
-async function featurePanel(feature, slug, spec) {
-  const art = await featureImage(feature, slug, { file: spec.file, alt: '' }, 'featured-panel', [987, 1974], '(max-width: 900px) 100vw, 54vw');
-  if (!art) return null;
-  // Window corners are in the art's own pixels (spec.size), not the published copy's.
-  const [w, h] = spec.size || [art.width, art.height];
-  return { art, aspect: `${w} / ${h}`, ...panelGeometry(spec.window, w, h) };
-}
-
-/**
- * The board: one painted panel holding both the featured episode and the section cards (Bold Venture).
- * feature.json board: { file, size: [w, h], window: corners of the transparent picture window,
- * text: [left, top, width, height] where the title, date and player go, links: as for the tray }.
- */
-async function featureBoard(feature, slug, sec, counts) {
-  const spec = feature.board;
-  if (!spec?.file) return null;
-  const art = await featureImage(feature, slug, { file: spec.file, alt: '' }, 'board', [804, 1607], '(max-width: 900px) 100vw, 1240px');
-  if (!art) return null;
-  const [W, H] = spec.size || [art.width, art.height];
-  const [tl, tt, tw, th] = spec.text;
-  return {
-    art,
-    aspect: `${W} / ${H}`,
-    ...panelGeometry(spec.window, W, H),
-    text: { left: pct(tl, W), top: pct(tt, H), width: pct(tw, W), height: pct(th, H) },
-    links: trayLinks(spec.links, sec, counts, slug, W, H),
-  };
-}
-
-function trayLinks(links, sec, counts, slug, W, H) {
-  return Object.entries(links || {}).filter(([key]) => sec[key]).map(([key, c]) => ({
-    key,
-    label: sec[key].title,
-    count: counts[key],
-    href: `/shows/${slug}/${key}/`,
-    left: pct(c.center[0] - c.size[0] / 2, W), top: pct(c.center[1] - c.size[1] / 2, H),
-    width: pct(c.size[0], W), height: pct(c.size[1], H),
-    rotate: c.rotate || 0,
-  }));
-}
-
-/**
- * The tray: one picture with a link on each card. `links` maps a section key to its card:
- * { center: [x, y], size: [w, h], rotate } in art pixels.
- */
-async function featureTray(feature, slug, sec, counts) {
-  const spec = feature.tray;
-  if (!spec?.file) return null;
-  const art = await featureImage(feature, slug, { file: spec.file, alt: '' }, 'tray', [563, 1126], '(max-width: 900px) 100vw, 46vw');
-  if (!art) return null;
-  const [W, H] = spec.size || [art.width, art.height];
-  const links = trayLinks(spec.links, sec, counts, slug, W, H);
-  return { art, aspect: `${W} / ${H}`, alt: spec.alt || '', links };
 }
 
 /** Context for the adventure-layout show page. */
@@ -416,14 +330,16 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   }
 
   const counts = { characters: plural(chars.length, 'character', 'characters'), stories: serials.length ? plural(serials.length, 'serial', 'serials') : plural(episodes.length, 'episode', 'episodes'), cast: plural(performers.length, 'performer', 'performers'), writers: plural(writers, 'writer', 'writers'), crew: plural(crewCount, 'crew member', 'crew') };
-  const board = await featureBoard(feature, slug, sec, counts);
-  const tray = board ? null : await featureTray(feature, slug, sec, counts);
+  // The painted panels carry the show's own art and card links: a look places them (crv.fe static/css/looks).
+  await publishPaintedArt(feature, slug, [
+    ['featured-panel', feature.featured?.panel, [987, 1974]], ['board', feature.board, [804, 1607]], ['tray', feature.tray, [563, 1126]],
+  ]);
+  const painted = (feature.board || feature.tray)?.links;
   const tiles = [];
-  for (const key of tray || board ? [] : SECTIONS) {
-    if (!sec[key]?.image) continue;   // tiles need a picture; the rest are reached from the section bar
+  for (const key of SECTIONS) {
+    if (!sec[key] || !(painted ? painted[key] : sec[key].image)) continue;   // the rest are reached from the section bar
     tiles.push({
-      key,
-      label: sec[key].title,
+      name: sec[key].title,
       count: counts[key],
       href: `/shows/${slug}/${key}/`,
       image: await featureImage(feature, slug, sec[key].image, `tile-${key}`, [284, 568], '(max-width: 1100px) 18vw, 270px'),
@@ -435,11 +351,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
   const episodeGroups = groupEpisodes(episodes, { hrefOf: (e) => episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }), serialHref });
 
   return {
-    layout: 'adventure',
-    theme: feature.theme || 'jungle',
-    // Written for the space beside the header art; the full description then stays whole below.
-    // The show record's summary (crv.show.summary).
-    summary: headerSummary(show, feature),
+    factsInHeader: true,
     episodeGroups,
     characters: {
       main: mainCharacters(chars, serials, episodes.length)
@@ -447,11 +359,9 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
       total: chars.length,
       href: sec.characters ? `/shows/${slug}/characters/` : null,
     },
-    hero: await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px'),
+    banner: await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px'),
     featured,
-    tiles,
-    tray,
-    board,
+    sections: { title: null, intro: null, tiles },
   };
 }
 
@@ -478,15 +388,16 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       page: {
         title, description: fitDescription(description), canonical: absolute(urlPath),
         ogImage: absolute(image ? image.src : siteImages.heroOg),
-        bodyClass: `page-show-section theme-noir theme-${feature.theme || 'jungle'}`,
       },
       breadcrumb: crumbs,
+      genreTabs: await genreTabs(card.genre),
+      look: showLook(card),
       show: { slug, title: show.title },
       section: { key, heading, intro, image, ...body },
       sections: SECTIONS.filter((k) => sec[k]).map((k) => ({ key: k, label: sec[k].title, href: `/shows/${slug}/${k}/`, current: k === key })),
       jsonld: [breadcrumbLd(crumbs), ...(ld ? [ld] : [])],
     };
-    await renderPage('pages/show-adventure-section.njk', urlPath, context);
+    await renderPage('pages/show-section.njk', urlPath, context);
     pages.push({ path: urlPath, images: image ? [absolute(image.src)] : [] });
   };
 

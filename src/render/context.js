@@ -14,6 +14,7 @@ export const FOOTER_NAV = [
   { label: 'Contact', href: '/contact/' },
   { label: 'Privacy', href: '/privacy/' },
   { label: 'Terms', href: '/terms/' },
+  { label: 'Cookies', href: '/cookies/' },
 ];
 
 // Social links: configured URLs only in production; in dev every icon shows (as "#") so the footer can be reviewed.
