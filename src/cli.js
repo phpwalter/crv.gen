@@ -65,7 +65,7 @@ const commands = {
     console.log('curate   → curate/');
     const { buildNotices } = await import('./build/notices.js');
     await buildNotices({ siteImages: images, assets });
-    console.log('notices  → privacy/, cookies/');
+    console.log('notices  → about/, help/, contact/, terms/, privacy/, cookies/');
     const { buildEpisodePages } = await import('./build/episodes.js');
     const episodePages = await buildEpisodePages({ siteImages: images, assets });
     console.log(`episodes → ${episodePages.length} episode pages (${episodePages.filter((p) => p.noindex).length} kept out of search)`);
