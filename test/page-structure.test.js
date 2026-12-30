@@ -5,13 +5,13 @@ import { templates } from '../src/render/env.js';
 import { assetUrls } from '../src/render/static.js';
 import { showLook } from '../src/lib/show-look.js';
 import { isoDate } from '../src/lib/show-text.js';
-import { stock } from '../src/lib/stock.js';
+import { stock, survival } from '../src/lib/stock.js';
 
 const img = { src: '/i.webp', srcset: '/i.webp 1x', sizes: '1px', width: 10, height: 10 };
 const person = { slug: 'a-b', name: 'A B', as: [{ name: 'Hero' }], role: { code: 'actor' }, line: '3 episodes', thumb: img };
 const staff = { featured: [], full: { href: '/x/', count: 0 } };
 const show = (over) => ({
-  slug: 'x', title: 'X', lead: 'A show.', banner: null, scene: img, years: '1947–1954', stock: stock({ logged: 9, streams: 4 }),
+  slug: 'x', title: 'X', lead: 'A show.', banner: null, scene: img, years: '1947–1954', stock: stock({ logged: 9, streams: 4 }), survival: survival(9, { episodes_surviving: 5, episodes_on_hand: 4 }),
   facts: [{ label: 'Plays', value: '1' }], paragraphs: ['Text.'], alternateTitles: [], runs: ['NBC'], sources: [{ source: 'S' }], ...over,
 });
 const context = (look, assets) => ({
@@ -41,6 +41,8 @@ test('a look changes the style sheets of a show page and nothing in its body', a
   assert.ok(!new RegExp(`\\b(${looks.join('|')})\\b`).test(body(first)), 'no look is named in the body');
   assert.match(first, /<time datetime="1946-05">May 1946<\/time>/);
   assert.match(first, /<li data-audio="play">/);
+  assert.match(first, /<b>9 Known Episodes<\/b> and what became of them/);
+  assert.match(first, /<li data-part="unknown"><b>4<\/b> Not Known<\/li>/);
 });
 
 test('a look changes nothing in the body of an episode page, with or without a player', async () => {

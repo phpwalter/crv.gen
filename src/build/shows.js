@@ -16,7 +16,7 @@ import { characterPanel } from '../lib/show-characters.js';
 import { episodeGroups, hasSerials, mostlySerial } from '../lib/episode-groups.js';
 import { isWriter } from '../lib/roles.js';
 import { showLook } from '../lib/show-look.js';
-import { stock, lead, sourceList } from '../lib/stock.js';
+import { stock, survival, lead, sourceList } from '../lib/stock.js';
 import { genreTabs } from './genres.js';
 import { playIndex, shortCount, showRankFact } from '../lib/plays.js';
 
@@ -123,19 +123,6 @@ export function relatedShows(card, cards) {
     .sort((a, b) => b.stock.count - a.stock.count || a.sortKey.localeCompare(b.sortKey)).slice(0, RELATED);
 }
 
-/** The facts strip's Episodes column: logged, surviving and in the collection, stacked; always all three. */
-export function episodesFact(logged, c = {}) {
-  const num = (n) => (Number(n) || 0).toLocaleString('en-US');
-  return {
-    label: 'Episodes',
-    lines: [
-      { label: 'Logged', value: num(logged) },
-      { label: 'Surviving', value: num(c.episodes_surviving) },
-      { label: 'In collection', value: num(c.episodes_on_hand) },
-    ],
-  };
-}
-
 async function buildShowPage({ card, show, episodes, people, plays = { episodes: [], meta: {} }, streams = new Set(), genre, related = [], feature = null, panel = null, db = null, siteImages, assets, now }) {
   const playStats = playIndex(plays);
   const serial = serialTitles(episodes);
@@ -157,11 +144,10 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   const c = show.completeness || {};
   const description = show.description || '';
 
-  // Every show page has the same five facts in the same order; an unknown value shows a dash.
+  // Every show page has the same four facts in the same order; an unknown value shows a dash.
   const facts = [
     { label: 'On the air', value: span || '—' },
     genre ? { label: 'Genre', value: genre.name, href: `/genre/${genre.slug}/` } : { label: 'Genre', value: '—' },
-    episodesFact(episodes.length, c),
     { label: 'Plays', value: shortCount(playStats.total) },
     showRankFact(playStats),
   ];
@@ -214,6 +200,7 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
       stock: stock({ logged: episodes.length, onHand: episodes.filter((e) => e.on_hand).length, streams: streams.size }),
       paragraphs: paragraphs(description),
       facts,
+      survival: survival(episodes.length, c),
       runs: (show.network_runs || []).map(runLine),
       alternateTitles: (show.alternate_titles || []).map((t) => (typeof t === 'string' ? t : t.title)).filter(Boolean),
       sources: sourceList(show.sources),

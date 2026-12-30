@@ -14,6 +14,27 @@ export function stock({ logged = 0, onHand = 0, streams = 0 } = {}) {
   };
 }
 
+/** What became of a show's episodes: { total, parts: [{ kind, count, label, x, width }] }. x and width are percent of the bar,
+ *  at least 1 wide so a few episodes still show. Episodes nobody has recorded as surviving or lost are "Not Known". */
+export function survival(logged, { episodes_surviving = 0, episodes_on_hand = 0, episodes_lost = 0 } = {}) {
+  const [surviving, have, lost] = [episodes_surviving, episodes_on_hand, episodes_lost].map((n) => Number(n) || 0);
+  const parts = [
+    { kind: 'have', count: have, label: 'In Our Collection' },
+    { kind: 'elsewhere', count: Math.max(surviving - have, 0), label: 'Survive Elsewhere' },
+    { kind: 'lost', count: lost, label: 'Known Lost' },
+    { kind: 'unknown', count: Math.max(logged - Math.max(surviving, have) - lost, 0), label: 'Not Known' },
+  ].filter((p) => p.count || p.kind === 'have');
+  const size = (p) => (p.count ? Math.max(p.count / logged, 0.01) : 0);
+  const all = parts.reduce((sum, p) => sum + size(p), 0) || 1;
+  let x = 0;
+  for (const p of parts) {
+    p.x = Number(x.toFixed(2));
+    p.width = Number(((size(p) / all) * 100).toFixed(2));
+    x += (size(p) / all) * 100;
+  }
+  return { total: logged, parts };
+}
+
 /** The opening of a description: whole sentences, from 30 up to about 340 characters. */
 export function lead(text) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
