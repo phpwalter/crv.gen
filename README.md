@@ -31,6 +31,7 @@ npm run serve               # http://localhost:8080/
 | `npm run build` | Full site build |
 | `npm run build:home` | Daily rebuild: the home page's featured shows and genres, and each genre page's "More genres"; schedule this once a day |
 | `npm run build:queue` | Rebuild only the pages queued by data changes |
+| `npm run design` | The design site: see below |
 | `npm run images` | Regenerate published images from `ASSETS_MASTER_PATH` |
 | `npm run new-show -- mystery "The Shadow"` | Create `crv.assets/shows/<genre>/<slug>/` for one or more shows |
 | `npm run serve` | Preview the built site at `SITE_URL` (dev only; also serves audio from `AUDIO_ROOT`) |
@@ -53,6 +54,18 @@ test/               node:test unit tests
 docs/               architecture notes
 ops/windows/        copies of the nightly job scripts
 ```
+
+## Design site
+
+A small copy for trying a design without building the whole site. It has the home page, every genre page and the shows listed in `design.json`. That file also names the eight actors on its home page. Pages it does not have open on the main site, whose search indexes it copies.
+
+| Command | What it builds |
+|---------|----------------|
+| `npm run design` | Home, genre pages and each listed show's main page, with the style sheets and scripts |
+| `npm run design -- full [slug …]` | The same, and the episode, people and character pages of every listed show, or of the ones named |
+| `npm run design -- voices` | The same as `npm run design`, after picking eight other actors |
+
+It needs `MAIN_SITE_URL` (the main site, already built and running), and an `OUTPUT_PATH` and `SITE_URL` of its own. Set them in the shell, not in `.env`: without `MAIN_SITE_URL` the command stops, so it cannot write over the main site.
 
 ## Scheduled tasks (Windows)
 

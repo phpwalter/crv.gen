@@ -68,6 +68,11 @@ export async function buildSearch({ siteImages, assets, now = new Date() }) {
   const cast = peopleIndex(shows, people, characters);
   await fs.writeFile(path.join(config.paths.output, 'assets', 'search-people.json'), JSON.stringify(cast), 'utf8');
 
+  await buildSearchPage({ siteImages, assets, now });
+  return { shows: index.s.length, episodes: index.e.length, actors: cast.a.length, characters: cast.c.length };
+}
+
+export async function buildSearchPage({ siteImages, assets, now = new Date() }) {
   await renderPage('pages/search.njk', '/search/', {
     ...baseContext({ section: 'search', images: siteImages, assets, now }),
     look: 'gold',
@@ -80,5 +85,4 @@ export async function buildSearch({ siteImages, assets, now = new Date() }) {
       noindex: true,
     },
   });
-  return { shows: index.s.length, episodes: index.e.length, actors: cast.a.length, characters: cast.c.length };
 }

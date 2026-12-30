@@ -5,6 +5,9 @@
 //   people [slug …]      person pages (all, or the ones named); also removes pages of people no longer on file
 //   home                 rebuild index.html and the genre pages
 //   search               rebuild the search page and its index
+//   design               the design site: home, genres and the shows in design.json
+//   design full [slug …] the same, with the episode, people and character pages of all those shows, or the ones named
+//   design voices        the same as design, after picking eight other actors for the home page
 //   queue                process the database rebuild queue
 //   images               regenerate published images from crv.assets
 //   serve                local preview server for the built site
@@ -173,6 +176,18 @@ const commands = {
     console.log(`search page and index rebuilt (${n.shows} shows, ${n.episodes} episodes)`);
   },
 
+  // npm run design [-- full [slug …] | voices]
+  async design() {
+    const { buildDesign, designList, pickVoices } = await import('./build/design.js');
+    const { config } = await import('./config.js');
+    const started = Date.now();
+    const [what, ...slugs] = process.argv.slice(3);
+    if (what === 'voices') console.log(`voices   → ${(await pickVoices()).join(', ')}`);
+    const full = what !== 'full' ? [] : slugs.length ? slugs : (await designList()).shows;
+    const { pages, episodes } = await buildDesign({ full });
+    console.log(`design   → ${pages} pages and ${episodes} episode pages in ${((Date.now() - started) / 1000).toFixed(1)}s → ${config.paths.output}`);
+  },
+
   async images() {
     const { siteImages } = await import('./images/site.js');
     const { showCard, genreCard } = await import('./images/cards.js');
@@ -192,7 +207,7 @@ const commands = {
 
   async queue() { notYet('queue'); },
   async help() {
-    console.log('Usage: crv-gen <build|home|search|today|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
+    console.log('Usage: crv-gen <build|home|search|design|today|shows [slug…]|people [slug…]|episodes [show…]|images|serve|config|new-show|queue>');
   },
 };
 

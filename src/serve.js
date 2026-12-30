@@ -1,6 +1,7 @@
 // Local preview server for the generated site (dev only). No dependencies.
 //   /                → OUTPUT_PATH (directory URLs serve index.html)
 //   AUDIO_URL_BASE/* → AUDIO_ROOT, with range requests so the player can seek
+//   a page not there → MAIN_SITE_URL, if set (the design site)
 //   API_URL_BASE/*   → crv.api (CRV_API_URL's server), so pages can call the API on their own origin,
 //                      as the production web server does
 import fs from 'node:fs';
@@ -22,7 +23,7 @@ function resolveInside(root, urlPath) {
 
 function send(res, file, req) {
   fs.stat(file, (err, st) => {
-    if (err || !st.isFile()) return notFound(res);
+    if (err || !st.isFile()) return notFound(res, req);
     const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
     const range = req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
     if (range) {
@@ -52,7 +53,11 @@ function proxy(req, res, rest) {
   req.pipe(upstream);
 }
 
-function notFound(res) {
+function notFound(res, req) {
+  const { pathname, search } = new URL(req.url, 'http://x');
+  // The design site has only a few pages: the main site has the rest.
+  if (config.mainSiteUrl && !path.extname(pathname)) { res.writeHead(302, { Location: config.mainSiteUrl + pathname + search }); return res.end(); }
+
   res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end('<!doctype html><title>Not found</title><p style="font-family:Georgia,serif;padding:2rem">Not built yet. <a href="/">Home</a></p>');
 }
@@ -76,7 +81,7 @@ export function serve() {
         res.writeHead(301, { Location: urlPath + '/' }); return res.end();
       }
     }
-    if (!file) return notFound(res);
+    if (!file) return notFound(res, req);
     send(res, file, req);
   }).listen(port, () => {
     console.log(`Serving ${outRoot} at http://localhost:${port}/  (audio: ${audioBase} → ${audioRoot}; api: ${apiBase} → ${new URL(config.api.url).origin}/)`);

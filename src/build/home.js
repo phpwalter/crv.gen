@@ -23,10 +23,19 @@ export function inCollection(shows) {
   return shows.filter((s) => s.stock.kind !== 'none').sort((a, b) => b.stock.count - a.stock.count || a.sortKey.localeCompare(b.sortKey));
 }
 
-async function voices(db) {
+/** The shows with these slugs, in this order. */
+export function pickShows(shows, slugs) {
+  return slugs.map((slug) => {
+    const show = shows.find((s) => s.slug === slug);
+    if (!show) throw new Error(`No show on the site is called "${slug}".`);
+    return show;
+  });
+}
+
+async function voices(db, slugs) {
   const people = new Map((await db.people()).map((p) => [p.slug, p]));
   const out = [];
-  for (const slug of VOICES) {
+  for (const slug of slugs) {
     const person = people.get(slug);
     const portrait = person && await portraitLarge(person);
     if (!portrait || portrait.placeholder) continue;
@@ -36,7 +45,8 @@ async function voices(db) {
   return out;
 }
 
-export async function buildHome({ siteImages, assets, now = new Date() }) {
+/** `picks` { shows, voices } puts these on the page instead of the usual ones (the design site). */
+export async function buildHome({ siteImages, assets, now = new Date(), picks = null }) {
   const db = await data();
   const shows = await withShowCards(await db.shows());
   const collection = inCollection(shows);
@@ -59,10 +69,10 @@ export async function buildHome({ siteImages, assets, now = new Date() }) {
     home: {
       showCount: shows.length,
       collectionCount: collection.length,
-      shows: collection.slice(0, COLLECTION_CARDS),
+      shows: picks ? pickShows(shows, picks.shows) : collection.slice(0, COLLECTION_CARDS),
       genres: genres.filter((g) => g.slug !== 'other'),
       genreCount: genres.length,
-      voices: await voices(db),
+      voices: await voices(db, picks ? picks.voices : VOICES),
       peopleCount: (await db.people()).length,
       letters: letters(shows.map(letterOf)),
     },
