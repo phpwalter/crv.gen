@@ -8,6 +8,7 @@ import { genreTiles, genreTabs } from './genres.js';
 import { letterOf, letters } from './shows.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
+import { creditsByShow, creditTotals } from '../lib/person-text.js';
 import { fitTitle } from '../lib/seo-text.js';
 
 const DESCRIPTION = 'Explore classic radio shows from the golden age of radio: episode logs, airdates, casts and characters, with recordings to listen to.';
@@ -30,7 +31,7 @@ async function voices(db) {
     const portrait = person && await portraitLarge(person);
     if (!portrait || portrait.placeholder) continue;
     const detail = await db.personDetail(slug);
-    out.push({ slug, name: person.name, portrait, shows: new Set((detail.show_credits || []).map((c) => c.show?.slug ?? c.show_slug ?? c.slug)).size });
+    out.push({ slug, name: person.name, portrait, shows: creditTotals(creditsByShow(detail)).shows });
   }
   return out;
 }
