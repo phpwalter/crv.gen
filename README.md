@@ -51,7 +51,18 @@ src/
 └── seo/            sitemaps, robots.txt, JSON-LD
 test/               node:test unit tests
 docs/               architecture notes
+ops/windows/        copies of the nightly job scripts
 ```
+
+## Scheduled tasks (Windows)
+
+Three Windows scheduled tasks run on the development PC. They run the live copies, not the files in this repo, so after changing one, update the other. The paths in the scripts are specific to that PC.
+
+| Task | Time | Live copy | What it does |
+|------|------|-----------|--------------|
+| CRV daily featured pages | 12:05 AM | `L:\var\www\crv\daily-pages.ps1` | Starts crv.api if it is off, runs `today` and `build:home`, then stops the API it started |
+| CRV nightly backup | 2:30 AM | `L:\var\backup\crv\backup-crv.ps1` | Dumps the `crv` database, copies the dump to OneDrive and checks it, keeps 14 days in each place |
+| CRV site servers | At sign-in | `L:\var\www\crv\start-site.ps1` | Keeps the site server (port 8080) and crv.api (port 8081) running, checking every 15 seconds |
 
 ## Configuration
 
