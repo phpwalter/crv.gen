@@ -5,6 +5,9 @@
 // Returns the same shapes as sample.js, so the page builders don't change.
 const MAX_RETRIES = 3;
 
+/** 26 character names on Escape are stored with a garbled apostrophe. Once crv.db V0147 has corrected them, this can go. */
+const apostrophes = (data) => JSON.parse(JSON.stringify(data).replaceAll('â€™', "'"));
+
 export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, sleep = defaultSleep } = {}) {
   if (!url || !key) {
     throw new Error('DATA_SOURCE=api needs CRV_API_URL and CRV_API_KEY in .env');
@@ -73,7 +76,7 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     showDetail: (slug) => once(`show:${slug}`, async () => originalRun((await get(`/shows/${encodeURIComponent(slug)}`)).data)),
     showEpisodes: (slug) => once(`episodes:${slug}`, () => all(`/shows/${encodeURIComponent(slug)}/episodes?sort=number`)),
     // Every full episode record of a show (500 per call), for episode pages.
-    showEpisodeDetails: (slug) => all(`/shows/${encodeURIComponent(slug)}/episodes?detail=full`, 500),
+    showEpisodeDetails: async (slug) => apostrophes(await all(`/shows/${encodeURIComponent(slug)}/episodes?detail=full`, 500)),
     // A show's own browse categories (with counts), and every episode's categories.
     showCategories: (slug) => once(`categories:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/categories`)).data),
     showEpisodeCategories: (slug) => once(`episode-categories:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/episode-categories`)).data),
@@ -81,8 +84,8 @@ export function createApiProvider({ url, key, fetchImpl = globalThis.fetch, slee
     onThisDay: async (slug, monthDay) => (await get(`/shows/${encodeURIComponent(slug)}/on-this-day/${monthDay}`)).data,
     // A show's character portraits (filed under the show's characters folder in crv.assets).
     showCharacterPortraits: (slug) => once(`character-portraits:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/character-portraits`)).data),
-    episode: (id) => once(`episode:${id}`, async () => (await get(`/episodes/${id}`)).data),
-    showPeople: (slug) => once(`people:${slug}`, async () => (await get(`/shows/${encodeURIComponent(slug)}/people`)).data),
+    episode: (id) => once(`episode:${id}`, async () => apostrophes((await get(`/episodes/${id}`)).data)),
+    showPeople: (slug) => once(`people:${slug}`, async () => apostrophes((await get(`/shows/${encodeURIComponent(slug)}/people`)).data)),
     // Lifetime plays and rank per episode. A 404 means no stats, so no counts on the pages; any other error stops the build.
     showPlays: (slug) => once(`plays:${slug}`, async () => {
       try {

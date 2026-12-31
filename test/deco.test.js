@@ -97,4 +97,5 @@ test('each source is listed once', () => {
   const d = { source: 'Dunning', url: 'u' };
   assert.deepEqual(sourceList([d, { ...d }, { ...d, notes: 'p. 2' }, {}]), [d, { ...d, notes: 'p. 2' }]);
   assert.deepEqual(sourceList(null), []);
+  assert.deepEqual(sourceList([{ ...d, notes: 'Chosen by hand, V0111' }]), [{ ...d, notes: null }]);
 });

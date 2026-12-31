@@ -136,22 +136,21 @@ async function buildShowPage({ card, show, episodes, people, plays = { episodes:
   const pages = panel ? panel.pagesByName : (db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map());
   const principal = principalCast(performers, { mainPlayers: await mainPlayers({ db, card, show, episodes }), top: PRINCIPAL_CAST });
   for (const p of principal) featured.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 3, pages) });
-  const fullCast = { href: `${urlPath}cast/`, count: performers.length };
+  const fullCast = performers.length ? { href: `${urlPath}cast/`, count: performers.length } : null;
   const staff = staffGroups(people);
   const section = async (kind, list) => {
     const featured = [];
     for (const p of list.slice(0, PRINCIPAL_STAFF)) featured.push({ ...p, thumb: await portraitThumb(p), line: staffLine(p), as: [] });
-    return { featured, full: { href: `${urlPath}${kind}/`, count: list.length } };
+    return { featured, full: list.length ? { href: `${urlPath}${kind}/`, count: list.length } : null };
   };
   const c = show.completeness || {};
   const description = show.description || '';
 
-  // Every show page has the same four facts in the same order; an unknown value shows a dash.
+  // Every show page has the same facts in the same order; an unknown value shows a dash. Without episodes nothing is played.
   const facts = [
     { label: 'On the air', value: span || '—' },
     genre ? { label: 'Genre', value: genre.name, href: `/genre/${genre.slug}/` } : { label: 'Genre', value: '—' },
-    { label: 'Plays', value: shortCount(playStats.total) },
-    showRankFact(playStats),
+    ...(episodes.length ? [{ label: 'Plays', value: shortCount(playStats.total) }, showRankFact(playStats)] : []),
   ];
   const episodeHref = (e) => episodePath(card.slug, { number: e.episode_number, title: e.title, id: e.id });
   const byId = new Map(episodes.map((e) => [e.id, e]));
@@ -381,7 +380,7 @@ async function buildPeoplePage({ kind, card, show, episodes, people, feature, pa
     const { performers } = castGroups(people);
     const pages = panel ? panel.pagesByName : (db ? await characterPagesByName({ db, card, feature, show, episodes, people }) : new Map());
     for (const p of [...performers].sort((a, b) => (b.episodes || 0) - (a.episodes || 0) || String(a.name).localeCompare(b.name))) {
-      list.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 99, pages) });
+      list.push({ ...p, thumb: await portraitThumb(p), line: creditLine(p), ...castCharacters(p.characters, 6, pages) });
     }
   } else {
     for (const p of staffGroups(people)[kind]) list.push({ ...p, thumb: await portraitThumb(p), line: staffLine(p), as: [] });

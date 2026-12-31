@@ -58,7 +58,8 @@ export const genreKind = ({ slug, name }) => KINDS[slug] || [`${name.toLowerCase
 /** The sources to list on a page: each one once, though every fact cites its own. */
 export function sourceList(sources) {
   const seen = new Set();
-  return (sources || []).filter((s) => {
+  // A note that names a database change is for the people who keep the data, not for visitors.
+  return (sources || []).map((s) => (/\bV\d{4}\b/.test(s.notes || '') ? { ...s, notes: null } : s)).filter((s) => {
     const key = `${s.source || ''}|${s.url || ''}|${s.notes || ''}`;
     return (s.source || s.url) && !seen.has(key) && seen.add(key);
   });
