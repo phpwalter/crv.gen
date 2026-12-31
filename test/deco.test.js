@@ -59,20 +59,21 @@ test('related shows: same genre, with art, never the show itself', () => {
 });
 
 test('search index skips untitled episodes and links to the episode page', () => {
-  const shows = [{ slug: 'escape', title: 'Escape', genre: 'adventure', years: '1947–1954', stock: { label: '211 of 230 in collection', kind: 'have' } }];
-  const episodes = new Map([['escape', [{ id: 1, episode_number: 42, title: 'Three Skeleton Key', released: '1949-11-15', on_hand: true }, { id: 2, episode_number: 43, title: 'Unknown' }]]]);
+  const shows = [{ slug: 'escape', title: 'Escape', genre: 'adventure', years: '1947–1954', stock: { label: '211 of 230 in collection', kind: 'have' }, img: { srcset: '/a-400.webp 400w, /a-800.webp 800w' } }];
+  const episodes = new Map([['escape', [{ id: 1, episode_number: 42, title: 'Three Skeleton Key', released: '1949-11-15', released_precision: 'day', on_hand: true }, { id: 3, episode_number: 44, title: 'Leiningen', released: '1948-01-01', released_precision: 'year' }, { id: 2, episode_number: 43, title: 'Unknown' }]]]);
   const { s, e } = searchIndex(shows, episodes, new Map([['adventure', 'Adventure']]));
   assert.equal(s[0][2], 'Adventure');
-  assert.deepEqual(e, [[0, 'Three Skeleton Key', '042-three-skeleton-key', 1949, 1]]);
+  assert.equal(s[0][6], '/a-400.webp');
+  assert.deepEqual(e, [[0, 'Three Skeleton Key', '042-three-skeleton-key', 19491115, 1], [0, 'Leiningen', '044-leiningen', 1948, 0]]);
 });
 
 test('the actor and character searches list performers once, with the shows they did most in first', () => {
-  const actor = (slug, episodes, performer = true) => ({ slug, name: slug.toUpperCase(), episodes, role: { performer } });
+  const actor = (slug, episodes, performer = true) => ({ slug, name: slug.toUpperCase(), episodes, role: { performer }, characters: episodes === 7 ? ['Hero'] : null });
   const { a, c } = peopleIndex([{ slug: 'x' }, { slug: 'y' }],
     new Map([['x', [actor('ann', 2), actor('bob', 9, false)]], ['y', [actor('ann', 0), actor('ann', 7)]]]),
-    new Map([['y', [{ id: 5, name: 'Hero' }]]]));
-  assert.deepEqual(a, [['ann', 'ANN', [1, 0]]]);
-  assert.deepEqual(c, [[1, 'Hero', 5]]);
+    new Map([['y', [{ id: 5, name: 'Hero', picture: '/h-96.webp' }]]]));
+  assert.deepEqual(a, [['ann', 'ANN', [1, 0], 0]]);
+  assert.deepEqual(c, [[1, 'Hero', 5, '/h-96.webp', 'ANN']]);
 });
 
 test('the top menu runs from A to Z and ends with All, never Other', () => {

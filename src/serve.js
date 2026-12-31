@@ -55,8 +55,8 @@ function proxy(req, res, rest) {
 
 function notFound(res, req) {
   const { pathname, search } = new URL(req.url, 'http://x');
-  // The design site has only a few pages: the main site has the rest.
-  if (config.mainSiteUrl && !path.extname(pathname)) { res.writeHead(302, { Location: config.mainSiteUrl + pathname + search }); return res.end(); }
+  // The design site has only a few pages: the main site has the rest, and their pictures.
+  if (config.mainSiteUrl && ['', '.webp', '.jpg', '.png'].includes(path.extname(pathname))) { res.writeHead(302, { Location: config.mainSiteUrl + pathname + search }); return res.end(); }
 
   res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end('<!doctype html><title>Not found</title><p style="font-family:Georgia,serif;padding:2rem">Not built yet. <a href="/">Home</a></p>');
