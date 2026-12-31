@@ -5,7 +5,7 @@ import { showLook, LOOKS } from '../src/lib/show-look.js';
 import { peopleIndex, searchIndex } from '../src/build/search.js';
 import { menuTabs } from '../src/build/genres.js';
 import { letters, letterOf, relatedShows } from '../src/build/shows.js';
-import { coverSize, jsonLd, templates } from '../src/render/env.js';
+import { coverSize, initials, jsonLd, templates } from '../src/render/env.js';
 
 test('"to play" is only said of episodes with a working stream', () => {
   assert.equal(stock({ logged: 1399, onHand: 787, streams: 787 }).label, '787 of 1,399 to play');
@@ -86,6 +86,11 @@ test('the top menu runs from A to Z and ends with All, never Other', () => {
 
 test('cover lettering shrinks with the length of the name', () => {
   assert.ok(coverSize('Escape') > coverSize('The Adventures of Philip Marlowe'));
+});
+
+test('initials stand in for a missing portrait', () => {
+  assert.equal(initials('Carlton E. Morse'), 'CM');
+  assert.equal(initials('Élodie'), 'É');
 });
 
 test('each source is listed once', () => {

@@ -13,6 +13,12 @@ export function coverSize(title, scale = 1) {
   return Math.round(size * scale * 10) / 10;
 }
 
+/** "WC" for William Conrad, where there is no portrait. */
+export function initials(name) {
+  const words = String(name).match(/[\p{L}\p{N}]+/gu) || ['?'];
+  return (words.length > 1 ? words[0][0] + words.at(-1)[0] : words[0][0]).toUpperCase();
+}
+
 /** JSON for a <script> block: "<" is escaped so stored text such as "</script>" cannot end the block. */
 export function jsonLd(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
@@ -25,6 +31,7 @@ export function templates() {
       { autoescape: true, throwOnUndefined: false, trimBlocks: true, lstripBlocks: true },
     );
     env.addFilter('coverSize', coverSize);
+    env.addFilter('initials', initials);
     env.addFilter('jsonLd', jsonLd);
     env.addFilter('number', (n) => Number(n).toLocaleString('en-US'));
   }
