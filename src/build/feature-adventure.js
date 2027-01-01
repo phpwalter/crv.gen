@@ -24,6 +24,7 @@ import { isWriter } from '../lib/roles.js';
 import { episodeGroups as groupEpisodes } from '../lib/episode-groups.js';
 import { isNamedCharacter } from '../lib/characters.js';
 import { genreTabs } from './genres.js';
+import { showBanner } from './show-banner.js';
 import { showLook } from '../lib/show-look.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
@@ -32,11 +33,9 @@ import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
 const SECTIONS = ['stories', 'characters', 'cast', 'writers', 'crew'];
 
-/** The painting behind the top of a show's section pages: a part of its art without lettering, [left, top, width, height].
-    A show without one keeps the framed opening. */
+/** Stands in for a show's banner-card.png until it has one: a part of its art without lettering, [left, top, width, height]. */
 const BACKDROPS = {
   'adventures-by-morse': { file: 'mockup.png', crop: [10, 357, 1580, 291] },
-  'bold-venture': { file: '../banner-card.png', crop: [20, 18, 1387, 358] },
 };
 
 // Writers and Crew are separate (Walter, 2026-12-18): a show with a Writers section gets a Crew one too.
@@ -388,7 +387,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
 
   // With a backdrop, the show's title card opens every section page; a character has a portrait in its place.
-  const backdrop = await featureImage(feature, slug, BACKDROPS[slug], 'backdrop', [800, 1580], '100vw');
+  const backdrop = (await showBanner(slug, card.genre))?.backdrop || await featureImage(feature, slug, BACKDROPS[slug], 'backdrop', [800, 1580], '100vw');
   const titleArt = backdrop && await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px');
 
   const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null }) => {
