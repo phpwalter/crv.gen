@@ -27,7 +27,6 @@ import { genreTabs } from './genres.js';
 import { showLook } from '../lib/show-look.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
-import { showCardHead } from '../images/cards.js';
 import { fitDescription, fitTitle } from '../lib/seo-text.js';
 import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
@@ -381,19 +380,17 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const pages = [];
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
 
-  // The show's name as its title art opens the pages about the show as a whole; a serial and a character have their own picture.
-  const head = await showCardHead(slug);
-  const titleArt = head?.kind === 'title' ? { ...head, sizes: '(max-width: 760px) 150px, (max-width: 1100px) 44vw, 560px' } : null;
+  // The show's title card, as on its own page, opens the pages about the show as a whole; a serial and a character have their own picture.
+  const titleArt = await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px');
 
   const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null }) => {
     const general = heading === `${show.title}: ${sec[key]?.title}`;
-    const picture = own || await tileImage(key);   // for links shared elsewhere: lettering alone says little there
-    const image = (general && titleArt) || picture;
+    const image = own || (general && titleArt) || await tileImage(key);
     const context = {
       ...baseContext({ section: 'shows', images: siteImages, assets, now }),
       page: {
         title, description: fitDescription(description), canonical: absolute(urlPath),
-        ogImage: absolute(picture ? picture.src : siteImages.heroOg),
+        ogImage: absolute(image ? image.src : siteImages.heroOg),
       },
       breadcrumb: crumbs,
       genreTabs: await genreTabs(card.genre),
@@ -404,7 +401,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       jsonld: [breadcrumbLd(crumbs), ...(ld ? [ld] : [])],
     };
     await renderPage('pages/show-section.njk', urlPath, context);
-    pages.push({ path: urlPath, images: picture ? [absolute(picture.src)] : [] });
+    pages.push({ path: urlPath, images: image ? [absolute(image.src)] : [] });
   };
 
   // ---- Stories, and a page per serial ----
