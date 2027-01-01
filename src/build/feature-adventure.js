@@ -525,7 +525,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       title: fitTitle(`${show.title} Cast — Actors and Characters | ${config.siteName}`, `${show.title} Cast | ${config.siteName}`, `${show.title} Cast`),
       description: `The cast of ${show.title}: ${performers.slice(0, 6).map((p) => p.name).join(', ')}. ${sec.cast.intro || ''}`,
       heading: `${show.title}: ${sec.cast.title}`, intro: sec.cast.intro || '',
-      body: { kind: 'people', groups: performers.length ? [{ role: null, people: performers }] : [] },
+      body: { kind: 'people', groups: performers.length ? [{ role: 'Full Cast', people: performers }] : [] },
     });
   }
 
