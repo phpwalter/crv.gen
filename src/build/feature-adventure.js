@@ -32,6 +32,13 @@ import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
 const SECTIONS = ['stories', 'characters', 'cast', 'writers', 'crew'];
 
+/** The painting behind the top of a show's section pages: a part of its art without lettering, [left, top, width, height].
+    A show without one keeps the framed opening. */
+const BACKDROPS = {
+  'adventures-by-morse': { file: 'mockup.png', crop: [10, 357, 1580, 291] },
+  'bold-venture': { file: '../bold-venture-card-mobile.png', crop: [20, 317, 2070, 400] },
+};
+
 // Writers and Crew are separate (Walter, 2026-12-18): a show with a Writers section gets a Crew one too.
 function sectionsOf(feature) {
   const sec = { ...(feature.sections || {}) };
@@ -380,12 +387,13 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const pages = [];
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
 
-  // The show's title card, as on its own page, opens the pages about the show as a whole; a serial and a character have their own picture.
-  const titleArt = await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px');
+  // With a backdrop, the show's title card opens every section page; a character has a portrait in its place.
+  const backdrop = await featureImage(feature, slug, BACKDROPS[slug], 'backdrop', [800, 1580], '100vw');
+  const titleArt = backdrop && await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px');
 
   const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null }) => {
     const general = heading === `${show.title}: ${sec[key]?.title}`;
-    const image = own || (general && titleArt) || await tileImage(key);
+    const image = own || titleArt || await tileImage(key);
     const context = {
       ...baseContext({ section: 'shows', images: siteImages, assets, now }),
       page: {
@@ -396,7 +404,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       genreTabs: await genreTabs(card.genre),
       look: showLook(card),
       show: { slug, title: show.title },
-      section: { key, heading, name: general && titleArt ? sec[key].title : null, intro, image, ...body },
+      section: { key, heading, name: general && titleArt ? sec[key].title : null, backdrop, card: !own && titleArt !== null, intro, image, ...body },
       sections: SECTIONS.filter((k) => sec[k]).map((k) => ({ key: k, label: sec[k].title, href: `/shows/${slug}/${k}/`, current: k === key })),
       jsonld: [breadcrumbLd(crumbs), ...(ld ? [ld] : [])],
     };
