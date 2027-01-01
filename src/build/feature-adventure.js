@@ -380,8 +380,12 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const pages = [];
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
 
+  // The show's title card, as on its own page, opens the pages about the show as a whole; a serial and a character have their own picture.
+  const titleArt = await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px');
+
   const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null }) => {
-    const image = own || await tileImage(key);
+    const general = heading === `${show.title}: ${sec[key]?.title}`;
+    const image = own || (general && titleArt) || await tileImage(key);
     const context = {
       ...baseContext({ section: 'shows', images: siteImages, assets, now }),
       page: {
@@ -392,7 +396,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       genreTabs: await genreTabs(card.genre),
       look: showLook(card),
       show: { slug, title: show.title },
-      section: { key, heading, intro, image, ...body },
+      section: { key, heading, name: general && titleArt ? sec[key].title : null, intro, image, ...body },
       sections: SECTIONS.filter((k) => sec[k]).map((k) => ({ key: k, label: sec[k].title, href: `/shows/${slug}/${k}/`, current: k === key })),
       jsonld: [breadcrumbLd(crumbs), ...(ld ? [ld] : [])],
     };
