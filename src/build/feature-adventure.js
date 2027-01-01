@@ -33,11 +33,6 @@ import { breadcrumbLd, collectionLd } from '../seo/jsonld.js';
 
 const SECTIONS = ['stories', 'characters', 'cast', 'writers', 'crew'];
 
-/** Stands in for a show's banner-card.png until it has one: a part of its art without lettering, [left, top, width, height]. */
-const BACKDROPS = {
-  'adventures-by-morse': { file: 'mockup.png', crop: [10, 357, 1580, 291] },
-};
-
 // Writers and Crew are separate (Walter, 2026-12-18): a show with a Writers section gets a Crew one too.
 function sectionsOf(feature) {
   const sec = { ...(feature.sections || {}) };
@@ -387,7 +382,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
 
   // With a backdrop, the show's title card opens every section page; a character has a portrait in its place.
-  const backdrop = (await showBanner(slug, card.genre))?.backdrop || await featureImage(feature, slug, BACKDROPS[slug], 'backdrop', [800, 1580], '100vw');
+  const backdrop = (await showBanner(slug, card.genre))?.backdrop || null;
   const titleArt = backdrop && await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px');
 
   const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null }) => {
