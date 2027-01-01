@@ -36,7 +36,7 @@ const SECTIONS = ['stories', 'characters', 'cast', 'writers', 'crew'];
     A show without one keeps the framed opening. */
 const BACKDROPS = {
   'adventures-by-morse': { file: 'mockup.png', crop: [10, 357, 1580, 291] },
-  'bold-venture': { file: '../bold-venture-card-mobile.png', crop: [20, 317, 2070, 400] },
+  'bold-venture': { file: '../banner-card.png', crop: [20, 18, 1387, 358] },
 };
 
 // Writers and Crew are separate (Walter, 2026-12-18): a show with a Writers section gets a Crew one too.
