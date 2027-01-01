@@ -54,12 +54,14 @@ export async function buildDesign({ full = [] } = {}) {
 
 export const designList = async () => JSON.parse(await fs.readFile(LIST, 'utf8'));
 
-/** The main site's search indexes: making them reads every show, which takes longer than all the rest. */
+/** The main site's search indexes, unless `search` has made this site's own: that reads every show, which takes longer than all the rest. */
 async function searchIndexes() {
   for (const file of ['search.json', 'search-people.json']) {
+    const own = path.join(config.paths.output, 'assets', file);
+    if (await fs.access(own).then(() => true, () => false)) continue;
     const res = await fetch(`${config.mainSiteUrl}/assets/${file}`);
     if (!res.ok) throw new Error(`${config.mainSiteUrl} has no /assets/${file} (${res.status}). Build the main site first.`);
-    await fs.writeFile(path.join(config.paths.output, 'assets', file), await res.text(), 'utf8');
+    await fs.writeFile(own, await res.text(), 'utf8');
   }
 }
 

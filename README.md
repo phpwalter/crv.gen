@@ -57,7 +57,7 @@ ops/windows/        copies of the nightly job scripts
 
 ## Design site
 
-A small copy for trying a design without building the whole site. It has the home page, every genre page and the shows listed in `design.json`. That file also names the eight actors on its home page. Pages it does not have open on the main site, whose search indexes it copies.
+A small copy for trying a design without building the whole site. It has the home page, every genre page and the shows listed in `design.json`. That file also names the eight actors on its home page. Pages it does not have open on the main site. It copies that site's search indexes too, unless `search` has made its own.
 
 | Command | What it builds |
 |---------|----------------|

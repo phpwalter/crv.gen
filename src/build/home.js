@@ -1,4 +1,4 @@
-// Home page: the welcome banner, the shows with recordings, every genre, well-known voices and A–Z.
+// Home page: the welcome banner, the shows with recordings, the largest genres, well-known voices and A–Z.
 import { config } from '../config.js';
 import { data } from '../data/index.js';
 import { localDate } from '../lib/daily-pick.js';
@@ -12,7 +12,8 @@ import { creditsByShow, creditTotals } from '../lib/person-text.js';
 import { fitTitle } from '../lib/seo-text.js';
 
 const DESCRIPTION = 'Explore classic radio shows from the golden age of radio: episode logs, airdates, casts and characters, with recordings to listen to.';
-const COLLECTION_CARDS = 12;
+const COLLECTION_CARDS = 12;   // one row, moved sideways
+const GENRE_TILES = 4;
 // Actors listeners know, each in more than twenty shows.
 const VOICES = ['william-conrad', 'lurene-tuttle', 'hans-conried', 'virginia-gregg', 'howard-mcnear', 'betty-lou-gerson', 'paul-frees', 'jeanette-nolan'];
 
@@ -70,7 +71,7 @@ export async function buildHome({ siteImages, assets, now = new Date(), picks = 
       showCount: shows.length,
       collectionCount: collection.length,
       shows: picks ? pickShows(shows, picks.shows) : collection.slice(0, COLLECTION_CARDS),
-      genres: genres.filter((g) => g.slug !== 'other'),
+      genres: genres.filter((g) => g.slug !== 'other').slice(0, GENRE_TILES),
       genreCount: genres.length,
       voices: await voices(db, picks ? picks.voices : VOICES),
       peopleCount: (await db.people()).length,
