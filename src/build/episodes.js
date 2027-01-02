@@ -18,7 +18,7 @@ import { episodeArt } from '../images/episodes.js';
 import { serialTitles } from '../lib/episode-title.js';
 import { isNamedCharacter } from '../lib/characters.js';
 import { loadFeature } from './feature.js';
-import { serialsOf, characterIndexFrom, mainCharacters, characterLinker } from './feature-adventure.js';
+import { serialArt, serialsOf, characterIndexFrom, mainCharacters, characterLinker } from './feature-adventure.js';
 
 const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? t : null);
 
@@ -64,9 +64,10 @@ export async function buildEpisodePages({ siteImages, assets, now = new Date(), 
     const streams = db.showStreams ? await db.showStreams(card.slug) : new Set();
     const serial = serialTitles(episodes);
     const characterHref = await characterLinks({ db, card, episodes, people });
+    const serialCover = await serialCovers(card, episodes);
     episodes.forEach((e, i) => { e._prev = episodes[i - 1] || null; e._next = episodes[i + 1] || null; });
     for (const e of episodes) {
-      pages.push(await buildEpisodePage({ e, card, serial, personSlug, characterHref, genreSlug, plays: plays.byId.get(e.episode_id), streams, tabs, siteImages, assets, now }));
+      pages.push(await buildEpisodePage({ e, card, serial, serialCover, personSlug, characterHref, genreSlug, plays: plays.byId.get(e.episode_id), streams, tabs, siteImages, assets, now }));
     }
   }
   return pages;
@@ -86,11 +87,25 @@ async function characterLinks({ db, card, episodes, people }) {
   return characterLinker({ card, feature, chars, main });
 }
 
-async function buildEpisodePage({ e, card, serial, personSlug, characterHref = () => null, genreSlug, plays = null, streams = new Set(), tabs, siteImages, assets, now }) {
+/** The picture beside an episode's title, by episode id: its serial's own, where the show has pictures of its serials. */
+async function serialCovers(card, episodes) {
+  const covers = new Map();
+  const art = await serialArt(card.slug, card.genre, 'cover');
+  if (!art.size) return covers;
+  const pages = Boolean((await loadFeature(card))?.sections?.stories);
+  for (const [i, s] of serialsOf(card, episodes).entries()) {
+    const img = art.get(i + 1);
+    if (img) for (const e of s.parts) covers.set(e.id, { img, alt: s.title, href: pages ? s.href : `/shows/${card.slug}/` });
+  }
+  return covers;
+}
+
+async function buildEpisodePage({ e, card, serial, serialCover, personSlug, characterHref = () => null, genreSlug, plays = null, streams = new Set(), tabs, siteImages, assets, now }) {
   const show = card;
   const ref = (x) => ({ number: x.episode_number, title: x.title, id: x.episode_id });
   const urlPath = episodePath(show.slug, ref(e));
   const label = episodeLabel(e, serial);
+  const cover = serialCover.get(e.episode_id) || { img: show.img, alt: show.alt, href: `/shows/${show.slug}/` };
   const art = await episodeArt({ showSlug: show.slug, genreSlug: show.genre, pagePath: urlPath, images: e.images });
   const aired = formatDate(e.released, e.released_precision || 'day');
   const year = e.released ? String(e.released).slice(0, 4) : '';
@@ -161,13 +176,14 @@ async function buildEpisodePage({ e, card, serial, personSlug, characterHref = (
       ),
       description,
       canonical: absolute(shared.home ? shared.home.href : urlPath),
-      ogImage: absolute(art ? art.og : show.img ? show.img.src : siteImages.heroOg),
+      ogImage: absolute(art ? art.og : cover.img ? cover.img.src : siteImages.heroOg),
       noindex: thin,
     },
     breadcrumb: crumbs,
     genreTabs: tabs,
     look: showLook(show),
-    show: { slug: show.slug, title: show.title, img: show.img, alt: show.alt },
+    show: { slug: show.slug, title: show.title },
+    cover,
     genre: show.genre,
     episode: {
       label,

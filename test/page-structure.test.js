@@ -22,7 +22,7 @@ const context = (look, assets) => ({
 });
 const page = (look, assets) => templates().render('pages/show.njk', context(look, assets));
 const episode = (look, assets, player) => templates().render('pages/episode.njk', {
-  ...context(look, assets), genre: 'adventure', show: { slug: 'x', title: 'X', img, alt: 'X' },
+  ...context(look, assets), genre: 'adventure', show: { slug: 'x', title: 'X' }, cover: { img, alt: 'X', href: '/shows/x/' },
   episode: {
     label: 'One', number: 1, art: { ...img, alt: 'A door' }, arc: { part: 1, of: 2, title: 'Doors' }, player, off: player ? null : 'Not available to play yet',
     facts: [{ label: 'First aired', value: 'May 1946', datetime: '1946-05', notes: [] }], synopsis: ['Text.'], alternateTitles: [], genres: [],

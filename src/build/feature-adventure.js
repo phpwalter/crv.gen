@@ -65,17 +65,23 @@ const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one :
 
 /**
  * The serials' pictures, by place in broadcast order: "serial/05-any-name.webp" in the show's asset folder is the fifth's
- * square one (the Stories page), "serial/05-any-name-wide.webp" its card (the serial's own page).
+ * square one (`card` on the Stories page, `cover` on its episodes' pages), "serial/05-any-name-wide.webp" its `wide` card
+ * (the serial's own page).
  */
-async function serialArt(slug, genre, wide = false) {
+const SERIAL_ART = {
+  card: ['serial', [130, 260], '130px'],
+  cover: ['serial-cover', [240, 480], '240px'],
+  wide: ['serial-wide', [560, 1120], '(max-width: 1100px) 42vw, 500px'],
+};
+export async function serialArt(slug, genre, use = 'card') {
+  const [name, widths, sizes] = SERIAL_ART[use];
   const folder = await findShowFolder(config.paths.assetsMaster, slug, genre);
   const dir = folder && path.join(folder, 'serial');
   const files = dir ? await fs.readdir(dir).catch(() => []) : [];
   const art = new Map();
   for (const file of files) {
     const [, number, suffix] = /^(\d+)-.+?(-wide)?\.(webp|png|jpg)$/.exec(file) || [];
-    if (!number || Boolean(suffix) !== wide) continue;
-    const [name, widths, sizes] = wide ? ['serial-wide', [560, 1120], '(max-width: 1100px) 42vw, 500px'] : ['serial', [130, 260], '130px'];
+    if (!number || Boolean(suffix) !== (use === 'wide')) continue;
     art.set(Number(number), await responsive(path.join(dir, file), path.join('shows', slug, 'feature'), `${name}-${Number(number)}`, widths, sizes));
   }
   return art;
@@ -429,7 +435,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   if (sec.stories) {
     const urlPath = `/shows/${slug}/stories/`;
     const art = await serialArt(slug, card.genre);
-    const wideArt = await serialArt(slug, card.genre, true);
+    const wideArt = await serialArt(slug, card.genre, 'wide');
     // A serial's own introduction (feature.json, sections.stories.serials, by slug); without one, its first part's first sentence.
     const introOf = (s) => sec.stories.serials?.[s.slug] || null;
     const storyCards = serials.length
