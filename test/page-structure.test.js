@@ -45,6 +45,20 @@ test('a look changes the style sheets of a show page and nothing in its body', a
   assert.match(first, /<li data-part="unknown"><b>4<\/b> Not Known<\/li>/);
 });
 
+test('the sections of a show page are in the HTML in the order shown, which the Tab key follows', async () => {
+  const assets = await assetUrls();
+  const order = (slug) => [...templates().render('pages/show.njk', { ...context('gold', assets), genre: { slug, name: slug } }).matchAll(/<(?:section|aside) id="([^"]+)"/g)].map((m) => m[1]).join(' ');
+  assert.equal(order('comedy'), 'episodes most-played about on-the-air cast writers crew sources curate related');
+  assert.equal(order('detective'), 'episodes most-played about cast writers crew on-the-air sources curate related');
+  assert.equal(order('adventure'), 'most-played about cast writers crew episodes on-the-air sources curate related');
+  const css = (await fs.readFile(new URL('../../crv.fe/static/css/base.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/reading-flow|(?<![\w-])order:/.test(css), 'no style puts them in another order');
+});
+
+test('every page can tell a screen reader what the search found', async () => {
+  assert.match(page('gold', await assetUrls()), /<p class="said" role="status"><\/p>/);
+});
+
 test('a look changes nothing in the body of an episode page, with or without a player', async () => {
   const assets = await assetUrls();
   const looks = Object.keys(assets.looks);
