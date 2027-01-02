@@ -75,11 +75,11 @@ export function episodeGroups(items, { all = items, hrefOf, serialHref = () => n
       open.set(run.run, g);
       groups.push(g);
     }
-    g.episodes.push({ label: arc.part != null ? `Part ${arc.part}` : 'Part', chapter: chapterOf(e, run.title), number: e.episode_number ?? null, href: hrefOf(e) });
+    g.episodes.push({ label: arc.part != null ? `Episode ${arc.part}` : 'Episode', chapter: chapterOf(e, run.title), number: e.episode_number ?? null, href: hrefOf(e) });
   }
   for (const g of groups) {
     if (g.kind !== 'serial') continue;
-    g.count = g.episodes.length < g.total ? `${g.episodes.length} of ${g.total} parts` : plural(g.total, 'part', 'parts');
+    g.count = g.episodes.length < g.total ? `${g.episodes.length} of ${g.total} episodes` : plural(g.total, 'episode', 'episodes');
     delete g.total;
   }
   return groups;

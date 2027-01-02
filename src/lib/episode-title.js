@@ -3,9 +3,9 @@
 // A serial repeats one title across every part: I Love a Mystery has 1,687 episodes
 // but only 64 titles, so pages, <title> tags and links all read alike. Where an
 // episode's title is just the serial's name (or it has none), the display title
-// adds the part: "The Case of the Roxy Mob, Part 2". When a show ran the same
+// adds its place in the serial: "The Case of the Roxy Mob, Episode 2". When a show ran the same
 // serial more than once (ILAM remade 33 of them in 1949–52), the run's first year
-// tells them apart: "Blood on the Cat (1943), Part 3".
+// tells them apart: "Blood on the Cat (1943), Episode 3".
 //
 // Episodes with their own chapter titles ("The Ghoul in the Grave", part 6 of
 // Adventures by Morse's "The City of the Dead") keep them. Stored titles and URLs
@@ -26,7 +26,7 @@ function arcOf(e) {
 
 /**
  * Work out display titles for one show's episodes.
- * Returns a lookup: (episode) => "Title, Part N" | "Title (1943), Part N" | null (use the plain title).
+ * Returns a lookup: (episode) => "Title, Episode N" | "Title (1943), Episode N" | null (use the plain title).
  */
 export function serialTitles(episodes) {
   const sorted = [...episodes].sort((a, b) => (a.episode_number ?? Infinity) - (b.episode_number ?? Infinity));
@@ -59,7 +59,7 @@ export function serialTitles(episodes) {
     for (const { e, part } of r.items) {
       const own = realTitle(e.title);
       if (own && norm(own) !== norm(r.title)) continue;      // its own chapter title says enough
-      labels.set(idOf(e), `${own || bare(r.title)}${year ? ` (${year})` : ''}, Part ${part}`);
+      labels.set(idOf(e), `${own || bare(r.title)}${year ? ` (${year})` : ''}, Episode ${part}`);
     }
   }
   return (e) => (e ? labels.get(idOf(e)) ?? null : null);

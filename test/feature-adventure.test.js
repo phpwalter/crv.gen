@@ -19,7 +19,7 @@ test('serials group parts in order and link to their pages', () => {
   assert.equal(s[1].href, '/shows/adventures-by-morse/stories/a-coffin-for-the-lady/');
   assert.deepEqual(s[1].parts.map((p) => p.arc_part), [1, 2]);
   assert.equal(s[1].teaser, 'A coffin.');
-  assert.equal(s[1].count, '2 parts');
+  assert.equal(s[1].count, '2 episodes');
 });
 
 test('character index counts each actor, and appearances with no one credited', () => {
