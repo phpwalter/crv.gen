@@ -13,6 +13,7 @@ import { featureImage, publishPaintedArt, streamWorks } from './feature.js';
 import { portraitThumb } from '../images/people.js';
 import { responsive } from '../images/pipeline.js';
 import { findShowFolder } from '../lib/assets.js';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
@@ -61,6 +62,19 @@ export function firstSentence(text) {
 const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+
+/** The serials' pictures, by place in broadcast order: "serial/05-any-name.webp" in the show's asset folder is the fifth's. */
+async function serialArt(slug, genre) {
+  const folder = await findShowFolder(config.paths.assetsMaster, slug, genre);
+  const dir = folder && path.join(folder, 'serial');
+  const files = dir ? await fs.readdir(dir).catch(() => []) : [];
+  const art = new Map();
+  for (const file of files) {
+    const number = Number(/^(\d+)-.+\.(webp|png|jpg)$/.exec(file)?.[1]);
+    if (number) art.set(number, await responsive(path.join(dir, file), path.join('shows', slug, 'feature'), `serial-${number}`, [130, 260], '130px'));
+  }
+  return art;
+}
 
 /** The show's serials in broadcast order, each with its parts (episodes sorted by part). */
 export function serialsOf(card, episodes) {
@@ -409,8 +423,9 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   // ---- Stories, and a page per serial ----
   if (sec.stories) {
     const urlPath = `/shows/${slug}/stories/`;
+    const art = await serialArt(slug, card.genre);
     const storyCards = serials.length
-      ? serials.map((s) => ({ title: s.title, href: s.href, count: s.count, teaser: s.teaser }))
+      ? serials.map((s, i) => ({ title: s.title, href: s.href, count: s.count, teaser: s.teaser, image: art.get(i + 1) || null }))
       : [...episodes].sort((a, b) => (a.episode_number ?? Infinity) - (b.episode_number ?? Infinity)).map((e) => ({
         title: realTitle(e.title) || `Episode ${e.episode_number}`,
         href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),

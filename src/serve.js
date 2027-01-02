@@ -21,6 +21,14 @@ function resolveInside(root, urlPath) {
   return p === root || p.startsWith(root + path.sep) ? p : null;   // no escaping the root
 }
 
+// What the browser may keep, so that the next page does not fetch its lettering and pictures again (the page would first
+// draw without them, then shift): fonts and the style sheets named with their version for good, pictures for half a
+// minute. Everything else, and a picture after that, is asked for again and only sent if it changed.
+function keep(file, url) {
+  if (path.extname(file) === '.woff2' || /[?&]v=/.test(url)) return 'max-age=31536000, immutable';
+  return /\.(webp|png|jpg|svg)$/.test(file) ? 'max-age=30' : 'no-cache';
+}
+
 function send(res, file, req) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return notFound(res, req);
@@ -33,7 +41,9 @@ function send(res, file, req) {
       res.writeHead(206, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
       return fs.createReadStream(file, { start, end }).pipe(res);
     }
-    res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
+    const headers = { ETag: `"${st.size}-${Math.round(st.mtimeMs)}"`, 'Cache-Control': keep(file, req.url) };
+    if (req.headers['if-none-match'] === headers.ETag) { res.writeHead(304, headers); return res.end(); }
+    res.writeHead(200, { ...headers, 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes' });
     fs.createReadStream(file).pipe(res);
   });
 }
