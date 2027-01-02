@@ -21,6 +21,6 @@ export async function showBanner(slug, genre) {
   const card = await findImage(folder, slug, 'card-mobile') || await findImage(folder, slug, 'card');
   return {
     backdrop: await croppedResponsive(src, { left, top, width: width - 2 * left, height: height - 2 * top }, out, 'backdrop', [800, 1580, 2400], '100vw'),
-    art: card && { ...await responsive(card, out, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px'), alt: '' },
+    art: card && { ...await responsive(card, out, 'banner-art', [560, 1120], '(max-width: 1100px) 46vw, 560px'), alt: '' },
   };
 }
