@@ -13,6 +13,7 @@ import { featureImage, publishPaintedArt, streamWorks } from './feature.js';
 import { portraitThumb } from '../images/people.js';
 import { responsive } from '../images/pipeline.js';
 import { findShowFolder } from '../lib/assets.js';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { episodePath } from '../lib/episode-url.js';
 import { serialTitles } from '../lib/episode-title.js';
@@ -24,6 +25,7 @@ import { isWriter } from '../lib/roles.js';
 import { episodeGroups as groupEpisodes } from '../lib/episode-groups.js';
 import { isNamedCharacter } from '../lib/characters.js';
 import { genreTabs } from './genres.js';
+import { showBanner } from './show-banner.js';
 import { showLook } from '../lib/show-look.js';
 import { baseContext, absolute } from '../render/context.js';
 import { renderPage } from '../render/env.js';
@@ -60,6 +62,24 @@ export function firstSentence(text) {
 const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+
+/**
+ * The serials' pictures, by place in broadcast order: "serial/05-any-name.webp" in the show's asset folder is the fifth's
+ * square one (the Stories page), "serial/05-any-name-wide.webp" its card (the serial's own page).
+ */
+async function serialArt(slug, genre, wide = false) {
+  const folder = await findShowFolder(config.paths.assetsMaster, slug, genre);
+  const dir = folder && path.join(folder, 'serial');
+  const files = dir ? await fs.readdir(dir).catch(() => []) : [];
+  const art = new Map();
+  for (const file of files) {
+    const [, number, suffix] = /^(\d+)-.+?(-wide)?\.(webp|png|jpg)$/.exec(file) || [];
+    if (!number || Boolean(suffix) !== wide) continue;
+    const [name, widths, sizes] = wide ? ['serial-wide', [560, 1120], '(max-width: 1100px) 42vw, 500px'] : ['serial', [130, 260], '130px'];
+    art.set(Number(number), await responsive(path.join(dir, file), path.join('shows', slug, 'feature'), `${name}-${Number(number)}`, widths, sizes));
+  }
+  return art;
+}
 
 /** The show's serials in broadcast order, each with its parts (episodes sorted by part). */
 export function serialsOf(card, episodes) {
@@ -380,8 +400,13 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   const pages = [];
   const tileImage = (key) => featureImage(feature, slug, sec[key]?.image, `tile-${key}`, [284, 568], '(max-width: 1100px) 22vw, 300px');
 
-  const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null }) => {
-    const image = own || await tileImage(key);
+  // With a backdrop, the show's title card opens every section page; a character has a portrait in its place.
+  const backdrop = (await showBanner(slug, card.genre))?.backdrop || null;
+  const titleArt = backdrop && await featureImage(feature, slug, feature.hero, 'hero', [560, 1120], '(max-width: 1100px) 46vw, 560px');
+
+  const page = async ({ urlPath, crumbs, title, description, heading, intro, key, body, ld, image: own = null, cardImage = null }) => {
+    const general = heading === `${show.title}: ${sec[key]?.title}`;
+    const image = own || cardImage || titleArt || await tileImage(key);
     const context = {
       ...baseContext({ section: 'shows', images: siteImages, assets, now }),
       page: {
@@ -392,7 +417,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       genreTabs: await genreTabs(card.genre),
       look: showLook(card),
       show: { slug, title: show.title },
-      section: { key, heading, intro, image, ...body },
+      section: { key, heading, name: general && titleArt ? sec[key].title : null, backdrop, card: !own && (cardImage || titleArt) !== null, intro, image, ...body },
       sections: SECTIONS.filter((k) => sec[k]).map((k) => ({ key: k, label: sec[k].title, href: `/shows/${slug}/${k}/`, current: k === key })),
       jsonld: [breadcrumbLd(crumbs), ...(ld ? [ld] : [])],
     };
@@ -403,8 +428,12 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
   // ---- Stories, and a page per serial ----
   if (sec.stories) {
     const urlPath = `/shows/${slug}/stories/`;
+    const art = await serialArt(slug, card.genre);
+    const wideArt = await serialArt(slug, card.genre, true);
+    // A serial's own introduction (feature.json, sections.stories.serials, by slug); without one, its first part's first sentence.
+    const introOf = (s) => sec.stories.serials?.[s.slug] || null;
     const storyCards = serials.length
-      ? serials.map((s) => ({ title: s.title, href: s.href, count: s.count, teaser: s.teaser }))
+      ? serials.map((s, i) => ({ title: s.title, href: s.href, count: s.count, teaser: introOf(s) || s.teaser, image: art.get(i + 1) || null }))
       : [...episodes].sort((a, b) => (a.episode_number ?? Infinity) - (b.episode_number ?? Infinity)).map((e) => ({
         title: realTitle(e.title) || `Episode ${e.episode_number}`,
         href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
@@ -435,11 +464,11 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
         synopsis: e.synopsis || '',
       }));
       await page({
-        urlPath: s.href, key: 'stories',
+        urlPath: s.href, key: 'stories', cardImage: wideArt.get(i + 1) || null,
         crumbs: [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, showCrumb, { label: sec.stories.title, href: `/shows/${slug}/stories/` }, { label: s.title }],
         title: fitTitle(`${s.title} — ${show.title} Serial in ${s.parts.length} Parts | ${config.siteName}`, `${s.title} — ${show.title} | ${config.siteName}`, `${s.title} — ${show.title}`),
-        description: `${s.title}, ${article(show.title)} ${show.title} serial in ${s.parts.length} parts. ${s.teaser}`,
-        heading: s.title, intro: `${cap(article(show.title))} ${show.title} serial in ${s.parts.length} parts.`,
+        description: `${s.title}, ${article(show.title)} ${show.title} serial in ${s.parts.length} parts. ${introOf(s) || s.teaser}`,
+        heading: s.title, intro: introOf(s) || `${cap(article(show.title))} ${show.title} serial in ${s.parts.length} parts.`,
         body: {
           kind: 'serial', parts,
           characters: chars.filter((c) => !main.has(c.id) && c.serials.some((x) => x.slug === s.slug)),
@@ -447,7 +476,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
           prev: serials[i - 1] ? { title: serials[i - 1].title, href: serials[i - 1].href } : null,
           next: serials[i + 1] ? { title: serials[i + 1].title, href: serials[i + 1].href } : null,
         },
-        ld: collectionLd({ name: `${s.title} (${show.title})`, description: s.teaser, url: absolute(s.href), items: parts.map((p) => ({ url: p.href, name: p.title })) }),
+        ld: collectionLd({ name: `${s.title} (${show.title})`, description: introOf(s) || s.teaser, url: absolute(s.href), items: parts.map((p) => ({ url: p.href, name: p.title })) }),
       });
     }
   }
@@ -519,7 +548,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       title: fitTitle(`${show.title} Cast — Actors and Characters | ${config.siteName}`, `${show.title} Cast | ${config.siteName}`, `${show.title} Cast`),
       description: `The cast of ${show.title}: ${performers.slice(0, 6).map((p) => p.name).join(', ')}. ${sec.cast.intro || ''}`,
       heading: `${show.title}: ${sec.cast.title}`, intro: sec.cast.intro || '',
-      body: { kind: 'people', groups: performers.length ? [{ role: null, people: performers }] : [] },
+      body: { kind: 'people', groups: performers.length ? [{ role: 'Full Cast', people: performers }] : [] },
     });
   }
 
