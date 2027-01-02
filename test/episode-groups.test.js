@@ -15,8 +15,8 @@ const all = [
 test('a show list: serials with their parts, stand-alone episodes on their own, remakes apart', () => {
   const g = episodeGroups(all, { hrefOf: href, serialHref: (t) => (t === 'Temple of Vampires' ? '/s/tov/' : null) });
   assert.deepEqual(g.map((x) => [x.kind, x.title, x.count]), [
-    ['serial', 'Blood on the Cat', '2 parts'], ['single', 'Stray', undefined],
-    ['serial', 'Temple of Vampires', '3 parts'], ['serial', 'Blood on the Cat (Mutual, 1951)', '1 part'],
+    ['serial', 'Blood on the Cat', '2 episodes'], ['single', 'Stray', undefined],
+    ['serial', 'Temple of Vampires', '3 episodes'], ['serial', 'Blood on the Cat (Mutual, 1951)', '1 episode'],
   ]);
   assert.equal(g[0].episodes[0].chapter, null);             // repeats the serial's title
   assert.equal(g[0].episodes[1].chapter, 'The Cat Strikes'); // a chapter title of its own
@@ -27,8 +27,8 @@ test('a show list: serials with their parts, stand-alone episodes on their own, 
 
 test('a subset counts against the whole serial, and long lists collapse', () => {
   const g = episodeGroups([all[4]], { all, hrefOf: href });
-  assert.equal(g[0].count, '1 of 3 parts');
-  assert.equal(g[0].episodes[0].label, 'Part 2');
+  assert.equal(g[0].count, '1 of 3 episodes');
+  assert.equal(g[0].episodes[0].label, 'Episode 2');
   assert.equal(episodeGroups(all, { hrefOf: href, collapseOver: 3 })[0].collapsed, true);
 });
 

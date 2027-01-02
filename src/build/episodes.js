@@ -23,7 +23,7 @@ import { serialsOf, characterIndexFrom, mainCharacters, characterLinker } from '
 const realTitle = (t) => (t && String(t).toLowerCase() !== 'unknown' ? t : null);
 
 /**
- * The name an episode goes by on the site: its title, "Title, Part N" for a serial
+ * The name an episode goes by on the site: its title, "Title, Episode N" for a serial
  * part (see lib/episode-title.js), or "Episode 45" when it has no title.
  */
 export function episodeLabel(e, serial = null) {

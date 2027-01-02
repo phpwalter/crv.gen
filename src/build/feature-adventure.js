@@ -102,7 +102,7 @@ export function serialsOf(card, episodes) {
     s.parts.sort((a, b) => (a.arc_part ?? 0) - (b.arc_part ?? 0));
     s.first = s.parts[0];
     s.teaser = firstSentence(s.first?.synopsis);
-    s.count = plural(s.parts.length, 'part', 'parts');
+    s.count = plural(s.parts.length, 'episode', 'episodes');
   }
   return serials;
 }
@@ -147,7 +147,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
       const players = (c.played_by || []).map((p) => ({ name: p.name, href: slugOf.get(p.person_id) ? `/people/${slugOf.get(p.person_id)}/` : null }));
       x.episodes.set(id, {
         id, number: d.episode_number, href, part: s ? (d.arc?.part ?? d.arc_part) : null, serial: s || null,
-        title: s ? `${s.title}, Part ${d.arc?.part ?? d.arc_part}` : (d.title || `Episode ${d.episode_number}`),
+        title: s ? `${s.title}, Episode ${d.arc?.part ?? d.arc_part}` : (d.title || `Episode ${d.episode_number}`),
         chapter: d.title && s && d.title.toLowerCase().replace(/^the /, '') !== s.title.toLowerCase().replace(/^the /, '') ? d.title : null,
         note: c.notes || '', mentioned: c.appearance === 'mentioned', playedBy: players,
       });
@@ -164,7 +164,7 @@ export function characterIndexFrom({ records, card, show, serials, people }) {
   return [...chars.values()]
     .map((x) => {
       const eps = [...x.episodes.values()].sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
-      // Appearances by serial: "The City of the Dead: Parts 1 · 2 · 7", or the whole serial.
+      // Appearances by serial: "The City of the Dead: Episodes 1 · 2 · 7", or the whole serial.
       const bySerial = [...x.serials.values()].map((s) => {
         const parts = eps.filter((e) => e.serial?.slug === s.slug);
         return { title: s.title, href: s.href, slug: s.slug, whole: parts.length === s.parts.length, total: s.parts.length, parts };
@@ -339,7 +339,7 @@ export async function adventureContext({ feature, card, episodes: list, db, now 
       teaser: s.teaser,
       count: s.count,
       part1: part1 && {
-        title: realTitle(part1.title) || `Part ${part1.arc_part}`,
+        title: realTitle(part1.title) || `Episode ${part1.arc_part}`,
         href: episodePath(slug, { number: part1.episode_number, title: part1.title, id: part1.id }),
       },
       image: await featureImage(feature, slug, feature.featured?.image, 'featured', [317, 634], '(max-width: 1100px) 20vw, 300px'),
@@ -458,7 +458,7 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       const parts = s.parts.map((e) => ({
         part: e.arc_part,
         chapter: realTitle(e.title) && realTitle(e.title).toLowerCase().replace(/^the /, '') !== s.title.toLowerCase().replace(/^the /, '') ? e.title : null,
-        title: serial(e) || realTitle(e.title) || `Part ${e.arc_part}`,
+        title: serial(e) || realTitle(e.title) || `Episode ${e.arc_part}`,
         href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
         number: e.episode_number,
         synopsis: e.synopsis || '',
@@ -466,9 +466,9 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
       await page({
         urlPath: s.href, key: 'stories', cardImage: wideArt.get(i + 1) || null,
         crumbs: [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, showCrumb, { label: sec.stories.title, href: `/shows/${slug}/stories/` }, { label: s.title }],
-        title: fitTitle(`${s.title} — ${show.title} Serial in ${s.parts.length} Parts | ${config.siteName}`, `${s.title} — ${show.title} | ${config.siteName}`, `${s.title} — ${show.title}`),
-        description: `${s.title}, ${article(show.title)} ${show.title} serial in ${s.parts.length} parts. ${introOf(s) || s.teaser}`,
-        heading: s.title, intro: introOf(s) || `${cap(article(show.title))} ${show.title} serial in ${s.parts.length} parts.`,
+        title: fitTitle(`${s.title} — ${show.title} Serial in ${s.parts.length} Episodes | ${config.siteName}`, `${s.title} — ${show.title} | ${config.siteName}`, `${s.title} — ${show.title}`),
+        description: `${s.title}, ${article(show.title)} ${show.title} serial in ${s.parts.length} episodes. ${introOf(s) || s.teaser}`,
+        heading: s.title, intro: introOf(s) || `${cap(article(show.title))} ${show.title} serial in ${s.parts.length} episodes.`,
         body: {
           kind: 'serial', parts,
           characters: chars.filter((c) => !main.has(c.id) && c.serials.some((x) => x.slug === s.slug)),

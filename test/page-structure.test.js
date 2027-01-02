@@ -77,7 +77,7 @@ test('a look changes nothing in the body of a person page or the list of people'
   const assets = await assetUrls();
   const looks = Object.keys(assets.looks);
   const row = { number: 3, title: 'One', parts: 1, date: 'May 1946', datetime: '1946-05', href: '/e/', credits: [{ role: 'Actor', characters: ['Hero'] }] };
-  const parts = [{ kind: 'serial', title: 'Doors', count: '2 parts', episodes: [{ label: 'Part 1', href: '/e/' }] }, { kind: 'single', title: 'Two', number: 2, date: '1946', href: '/e/' }];
+  const parts = [{ kind: 'serial', title: 'Doors', count: '2 episodes', episodes: [{ label: 'Episode 1', href: '/e/' }] }, { kind: 'single', title: 'Two', number: 2, date: '1946', href: '/e/' }];
   const pages = {
     'pages/person.njk': {
       person: { name: 'A B', portrait: { ...img, placeholder: true }, facts: [{ role: 'Actor', shows: '1 show', episodes: '1 episode', years: '1946' }], bornAs: ['C B'], aliases: [], bio: ['Text.'], links: [], works: [], sources: [] },
@@ -93,7 +93,7 @@ test('a look changes nothing in the body of a person page or the list of people'
   }
   const html = templates().render('pages/person.njk', { ...context('gold', assets), ...pages['pages/person.njk'] });
   assert.match(html, /<time datetime="1946-05">May 1946<\/time>/);
-  assert.match(html, /<h5>Doors <small>2 parts<\/small><\/h5>/);
+  assert.match(html, /<h5>Doors <small>2 episodes<\/small><\/h5>/);
 });
 
 test('a look changes nothing in the body of the cast and character pages', async () => {
@@ -172,14 +172,14 @@ test('a look changes nothing in the body of the privacy policy and cookie notice
 });
 
 test('a look changes nothing in the body of a show page with a featured episode, or of its section and category pages', async () => {
-  const groups = [{ kind: 'serial', title: 'Doors', href: '/d/', count: '2 parts', episodes: [{ label: 'Part 1', href: '/e/' }] }];
+  const groups = [{ kind: 'serial', title: 'Doors', href: '/d/', count: '2 episodes', episodes: [{ label: 'Episode 1', href: '/e/' }] }];
   const tiles = [{ href: '/s/', name: 'Stories', count: '8 serials', image: img }, { href: '/w/', name: 'Writers', count: '1 writer', image: null }];
   const featured = { label: 'Featured Episode', title: 'One', href: '/e/', date: 'May 4, 1946', datetime: '1946-05-04', teaser: 'Text.', image: img, player: null };
   const feature = { banner: img, featured, episodeGroups: groups, sections: { title: null, intro: null, tiles } };
   const html = await sameInEveryLook('pages/show-feature.njk', { feature });
   assert.match(html, /<header>\s*<figure class="banner">[^]*?<h1>X<\/h1>[^]*?<dl>/);
   assert.match(html, /<time datetime="1946-05-04">May 4, 1946<\/time>/);
-  assert.match(html, /<h3><a href="\/d\/">Doors<\/a> <small>2 parts<\/small><\/h3>/);
+  assert.match(html, /<h3><a href="\/d\/">Doors<\/a> <small>2 episodes<\/small><\/h3>/);
   assert.ok(!html.includes('js/player.js'));
   const host = { greeting: 'Come in.', text: 'Text.', name: 'A B', href: '/people/a-b/', ...img, alt: 'A B' };
   const anthology = await sameInEveryLook('pages/show-feature.njk', { feature: { ...feature, episodeGroups: [], host, featured: { ...featured, player: { episodeId: 7, apiUrl: '/api', key: 'k' } } } });
@@ -188,7 +188,7 @@ test('a look changes nothing in the body of a show page with a featured episode,
   const hero = { name: 'Hero', anchor: 'c1', text: 'Text.', note: 'A note.', href: '/h/', playedBy: [{ name: 'A B', href: '/people/a-b/', count: 2 }], episodes: [{}], episodeGroups: groups, portrait: { small: img } };
   const nav = [{ label: 'Stories', href: '/s/', current: true }];
   const kinds = {
-    stories: { serials: [{ title: 'Doors', href: '/d/', count: '2 parts', teaser: 'Text.' }] },
+    stories: { serials: [{ title: 'Doors', href: '/d/', count: '2 episodes', teaser: 'Text.' }] },
     serial: { parts: [{ part: 1, title: 'One', href: '/e/', number: 3, synopsis: 'Text.' }], characters: [hero], charactersHref: '/c/', prev: null, next: { title: 'Two', href: '/t/' } },
     characters: { main: [hero], groups: [{ title: 'Doors', href: '/d/', characters: [{ ...hero, anchor: 'c2' }] }] },
     character: { character: hero, groups, credit: 'Artwork', charactersHref: '/c/', image: img },
