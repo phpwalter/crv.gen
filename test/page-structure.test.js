@@ -24,7 +24,7 @@ const page = (look, assets) => templates().render('pages/show.njk', context(look
 const episode = (look, assets, player) => templates().render('pages/episode.njk', {
   ...context(look, assets), genre: 'adventure', show: { slug: 'x', title: 'X' }, cover: { img, alt: 'X', href: '/shows/x/' },
   episode: {
-    label: 'One', number: 1, art: { ...img, alt: 'A door' }, arc: { part: 1, of: 2, title: 'Doors' }, player, off: player ? null : 'Not available to play yet',
+    label: 'One', number: 1, art: { ...img, alt: 'A door' }, arc: { part: 1, of: 2, title: 'Doors', href: '/d/' }, player, off: player ? null : 'Not available to play yet',
     facts: [{ label: 'First aired', value: 'May 1946', datetime: '1946-05', notes: [] }], synopsis: ['Text.'], alternateTitles: [], genres: [],
     cast: [], crew: [{ name: 'A B', slug: 'a-b', role: 'Writer' }], characters: [], adaptations: [], remakes: [], otherProductions: [],
     airings: [{ date: 'May 4, 1946', datetime: '1946-05-04', type: 'original' }], sources: [], prev: null, next: { href: '/e/', label: 'Two', number: 2 },
