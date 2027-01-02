@@ -430,8 +430,10 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
     const urlPath = `/shows/${slug}/stories/`;
     const art = await serialArt(slug, card.genre);
     const wideArt = await serialArt(slug, card.genre, true);
+    // A serial's own introduction (feature.json, sections.stories.serials, by slug); without one, its first part's first sentence.
+    const introOf = (s) => sec.stories.serials?.[s.slug] || null;
     const storyCards = serials.length
-      ? serials.map((s, i) => ({ title: s.title, href: s.href, count: s.count, teaser: s.teaser, image: art.get(i + 1) || null }))
+      ? serials.map((s, i) => ({ title: s.title, href: s.href, count: s.count, teaser: introOf(s) || s.teaser, image: art.get(i + 1) || null }))
       : [...episodes].sort((a, b) => (a.episode_number ?? Infinity) - (b.episode_number ?? Infinity)).map((e) => ({
         title: realTitle(e.title) || `Episode ${e.episode_number}`,
         href: episodePath(slug, { number: e.episode_number, title: e.title, id: e.id }),
@@ -465,16 +467,16 @@ export async function buildAdventurePages({ feature, card, show, episodes: list,
         urlPath: s.href, key: 'stories', cardImage: wideArt.get(i + 1) || null,
         crumbs: [{ label: 'Home', href: '/' }, { label: 'Shows', href: '/shows/' }, showCrumb, { label: sec.stories.title, href: `/shows/${slug}/stories/` }, { label: s.title }],
         title: fitTitle(`${s.title} — ${show.title} Serial in ${s.parts.length} Parts | ${config.siteName}`, `${s.title} — ${show.title} | ${config.siteName}`, `${s.title} — ${show.title}`),
-        description: `${s.title}, ${article(show.title)} ${show.title} serial in ${s.parts.length} parts. ${s.teaser}`,
+        description: `${s.title}, ${article(show.title)} ${show.title} serial in ${s.parts.length} parts. ${introOf(s) || s.teaser}`,
         heading: s.title, intro: `${cap(article(show.title))} ${show.title} serial in ${s.parts.length} parts.`,
         body: {
-          kind: 'serial', parts,
+          kind: 'serial', about: introOf(s), parts,
           characters: chars.filter((c) => !main.has(c.id) && c.serials.some((x) => x.slug === s.slug)),
           charactersHref: sec.characters ? `/shows/${slug}/characters/` : null,
           prev: serials[i - 1] ? { title: serials[i - 1].title, href: serials[i - 1].href } : null,
           next: serials[i + 1] ? { title: serials[i + 1].title, href: serials[i + 1].href } : null,
         },
-        ld: collectionLd({ name: `${s.title} (${show.title})`, description: s.teaser, url: absolute(s.href), items: parts.map((p) => ({ url: p.href, name: p.title })) }),
+        ld: collectionLd({ name: `${s.title} (${show.title})`, description: introOf(s) || s.teaser, url: absolute(s.href), items: parts.map((p) => ({ url: p.href, name: p.title })) }),
       });
     }
   }
